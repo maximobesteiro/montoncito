@@ -1,7 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { LobbyPrototype } from "./lobby.prototype";
 import { apiFetch, ApiHttpError, getOrCreateClientId } from "@/lib/api";
 import { getSocketClient, type ChatMessage } from "@/lib/socket-client";
 import { getRoomSettings, saveRoomSettings } from "@/lib/room-settings-storage";
@@ -52,6 +60,20 @@ type RoomView = {
 type Admission = RoomView & { wsJoinToken: string; profile?: GuestProfile };
 
 export default function WaitingRoomPage() {
+  if (process.env.NODE_ENV === "production") return <LiveLobby />;
+  return (
+    <Suspense>
+      <PreviewGate />
+    </Suspense>
+  );
+}
+
+function PreviewGate() {
+  const query = useSearchParams();
+  return query.has("variant") ? <LobbyPrototype /> : <LiveLobby />;
+}
+
+function LiveLobby() {
   const router = useRouter();
   const params = useParams<{ slug: string }>();
   const slug = params.slug;

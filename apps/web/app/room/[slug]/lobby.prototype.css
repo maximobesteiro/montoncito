@@ -1,0 +1,647 @@
+/* Throwaway Wild Print Lobby study. */
+.app-shell:has(.study) {
+  --pink: #ffadca;
+  --band: var(--pink);
+  --rule: 2px solid var(--print);
+  --lift: 5px 5px var(--print);
+  --gap: clamp(16px, 2vw, 26px);
+}
+.app-shell:has(.study.B) {
+  --paper: #fff3cc;
+  --ticket: #fff9e6;
+}
+.app-shell:has(.study.C) {
+  --paper: #ffbc32;
+  --ticket: #fff3df;
+  --band: #ff5082;
+  --ink: #421332;
+}
+.dark .app-shell:has(.study.B) {
+  --paper: #48243b;
+  --ticket: #261423;
+}
+.dark .app-shell:has(.study.C) {
+  --paper: #32142d;
+  --ticket: #512142;
+  --ink: #fff3df;
+  --print: #ffbc32;
+}
+.app-shell:has(.study) .header-brand {
+  display: flex;
+  align-items: center;
+  color: var(--print);
+  font:
+    400 clamp(20px, 4vw, 36px) / 1 Coiny,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: -0.035em;
+  text-shadow: 0.035em 0.04em var(--vermilion);
+  transform: rotate(-3deg);
+}
+.app-shell:has(.study[data-joker="brand"]) .header-brand:before {
+  content: "";
+  width: 1.55em;
+  height: 1.45em;
+  background: center/contain no-repeat url(/joker.svg);
+}
+.app-shell:has(.study) .header-controls {
+  width: auto;
+  justify-content: end;
+  gap: 8px;
+}
+.app-shell:has(.study) footer {
+  padding-bottom: 72px;
+}
+.study {
+  margin: auto;
+  width: min(100%, 1170px);
+  padding: 24px 24px 36px;
+  gap: var(--gap);
+  align-items: stretch;
+  align-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  font-weight: 550;
+}
+.study :is(section, .sheet) {
+  min-width: 0;
+}
+.study button:enabled {
+  cursor: pointer;
+}
+.study button:enabled:hover {
+  filter: brightness(0.92);
+}
+.study button:enabled:active {
+  translate: 1px 2px;
+}
+.study :is(.bill, .title, h2, .seat, .action > div, form, fieldset > div) {
+  display: flex;
+  align-items: center;
+}
+.study .bill,
+.study h2 {
+  justify-content: space-between;
+}
+.study .bill {
+  gap: 20px;
+  padding: 0 6px 6px 0;
+}
+.study .title img {
+  width: clamp(100px, 12vw, 155px);
+  margin-right: 4px;
+}
+.study h1 {
+  font:
+    400 clamp(52px, 6.5vw, 86px) / 1 Coiny,
+    sans-serif;
+  letter-spacing: -0.05em;
+  text-shadow: 3px 3px var(--vermilion);
+  color: var(--print);
+  transform: rotate(-4deg);
+}
+.study a {
+  display: inline-block;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  margin: 6px 0 0 5px;
+}
+.study .invite {
+  width: min(42%, 360px);
+  grid-template-columns: 1fr 34%;
+  font-size: clamp(22px, 2.4vw, 30px);
+  transform: rotate(2deg);
+  letter-spacing: 0.04em;
+  transition: transform 0.15s;
+}
+.study .invite:is(:hover, :focus-visible) {
+  translate: none;
+  transform: rotate(0);
+  color: var(--ink);
+  background: var(--ticket);
+}
+.study .invite small {
+  display: block;
+  font: 700 14px var(--font-geist-sans);
+  letter-spacing: 0;
+}
+.study .home-ticket-label {
+  padding: 10px 16px;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.study .home-ticket-stub {
+  font-size: 16px;
+  letter-spacing: -0.025em;
+}
+.study .columns {
+  display: grid;
+  grid-template-columns: 1.22fr 1fr 0.95fr;
+  gap: var(--gap);
+}
+.study section,
+.study .sheet {
+  background: var(--ticket);
+  border: var(--rule);
+  box-shadow: var(--lift);
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+}
+.study h2 {
+  font:
+    400 27px/1.1 Coiny,
+    sans-serif;
+  letter-spacing: -0.035em;
+  margin: -20px -20px 16px;
+  padding: 15px 20px 12px;
+  border-bottom: var(--rule);
+  background: var(--band);
+  color: var(--stub-ink);
+}
+.study h2 span {
+  font: 850 18px var(--font-geist-sans);
+}
+.study .seat {
+  min-height: 54px;
+  gap: 8px;
+  padding: 4px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--print) 36%, transparent);
+}
+.study .mine {
+  background: color-mix(in srgb, var(--pink) 35%, transparent);
+}
+.study .mark {
+  width: 30px;
+  text-align: center;
+  flex: none;
+  font-size: 24px;
+  line-height: 1;
+}
+.study .ready .mark {
+  display: grid;
+  place-items: center;
+  border: 3px solid;
+  border-radius: 50%;
+  font-weight: 950;
+  transform: rotate(-5deg);
+  color: var(--print);
+  font-size: 21px;
+  line-height: 24px;
+}
+.study .seat strong {
+  font-weight: 800;
+  font-size: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.study .seat small {
+  margin-left: auto;
+  font-weight: 700;
+}
+.study .edit {
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.study .kick {
+  width: 24px;
+  font-size: 21px;
+}
+.study .open {
+  border: 2px dashed;
+  margin-top: 8px;
+  opacity: 0.6;
+  min-height: 46px;
+}
+.study .open strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.study .action {
+  margin-top: auto;
+  padding-top: 12px;
+}
+.study .action > div {
+  justify-content: center;
+  gap: 6px;
+  font-size: 15px;
+  min-height: 38px;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.study .action img {
+  width: 58px;
+  transform: rotate(-12deg);
+}
+.study .action .cheer {
+  transform: rotate(14deg) scale(1.15);
+}
+.study .action button {
+  width: 100%;
+  min-height: 54px;
+  border: var(--rule);
+  box-shadow: 3px 3px var(--print);
+  background: var(--print);
+  color: var(--ticket);
+  font-size: 21px;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+}
+.study .action button:disabled {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+  opacity: 0.6;
+}
+.study .action button[aria-pressed="true"] {
+  background: var(--pink);
+  color: var(--stub-ink);
+}
+.study fieldset {
+  min-width: 0;
+  margin: auto 0;
+}
+.study legend {
+  font-weight: 750;
+  margin-bottom: 7px;
+}
+.study fieldset > div,
+.study form {
+  border: var(--rule);
+}
+.study fieldset button,
+.study form button {
+  min-height: 44px;
+  font-weight: 800;
+  flex: 1;
+}
+.study fieldset button + button,
+.study form button {
+  border-left: var(--rule);
+}
+.study fieldset button[aria-pressed="true"],
+.study form button {
+  background: var(--print);
+  color: var(--ticket);
+}
+.study fieldset button:enabled[aria-pressed="false"]:hover {
+  background: var(--pink);
+  color: var(--stub-ink);
+}
+.study fieldset:has(:enabled) button:disabled {
+  opacity: 0.35;
+}
+.study .messages {
+  flex: 1 0 180px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  margin-bottom: 16px;
+  font-size: 15px;
+}
+.study .messages p {
+  margin-bottom: 14px;
+}
+.study .messages b {
+  display: block;
+  font-weight: 850;
+}
+.study form input {
+  min-width: 0;
+  flex: 1;
+  padding: 8px;
+}
+.study form button {
+  flex: 0 0 48px;
+}
+
+/* Bound scorecard, with the settings on a tear-off strip. */
+.study.B {
+  grid-template-columns: minmax(0, 2.25fr) minmax(270px, 1fr);
+}
+.study.B .sheet {
+  padding: 0;
+}
+.study.B .bill {
+  background: var(--band);
+  color: var(--stub-ink);
+  padding: 16px 24px;
+  border-bottom: var(--rule);
+}
+.study.B .title img {
+  width: 110px;
+}
+.study.B h1 {
+  color: var(--stub-ink);
+  font-size: 60px;
+}
+.study.B .invite {
+  width: 48%;
+  font-size: 23px;
+  border-color: var(--stub-ink);
+  box-shadow: 4px 4px var(--stub-ink);
+}
+.study.B .sheet section {
+  border: 0;
+  box-shadow: none;
+}
+.study.B h2 {
+  font: 900 24px/1.1 var(--font-geist-sans);
+  letter-spacing: -0.05em;
+}
+.study.B .sheet h2 {
+  background: none;
+  color: inherit;
+  border: 0;
+  margin-bottom: 0;
+}
+.study.B .seat {
+  min-height: 46px;
+}
+.study.B .action {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.study.B .action button {
+  width: 44%;
+}
+.study.B .sheet .settings {
+  border-top: 2px dashed var(--print);
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 12px;
+}
+.study.B .settings h2 {
+  grid-column: 1/-1;
+  padding-bottom: 0;
+}
+.study.B .chat {
+  align-self: stretch;
+}
+
+/* Mango poster, with a hand of seats. */
+.study.C {
+  grid-template-columns: minmax(280px, 1fr) minmax(0, 2.2fr);
+  grid-template-areas: "title players" "invite players" "settings chat";
+}
+.study.C .title {
+  grid-area: title;
+  justify-content: center;
+}
+.study.C .title img {
+  width: 38%;
+}
+.study.C h1 {
+  font-size: clamp(46px, 5vw, 66px);
+}
+.study.C .invite {
+  grid-area: invite;
+  align-self: center;
+  width: 98%;
+  font-size: 24px;
+  transform: rotate(-3deg);
+}
+.study.C .settings {
+  grid-area: settings;
+  gap: 12px;
+}
+.study.C .settings h2 {
+  margin-bottom: 0;
+}
+.study.C .chat {
+  grid-area: chat;
+}
+.study.C .messages b {
+  display: inline;
+  margin-right: 8px;
+}
+.study.C .players {
+  grid-area: players;
+  background: none;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+}
+.study.C .players h2 {
+  background: none;
+  color: inherit;
+  border: none;
+  margin: 0;
+  padding: 0 0 14px;
+  font-size: 36px;
+}
+.study.C .seats {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px;
+  flex: 1;
+}
+.study.C .seat {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 166px;
+  background: var(--ticket);
+  border: var(--rule);
+  border-radius: 12px;
+  box-shadow: 4px 4px var(--print);
+}
+.study.C .seat strong {
+  max-width: 100%;
+  font-size: 20px;
+}
+.study.C .seat small {
+  margin: 0;
+}
+.study.C .mine {
+  background: var(--pink);
+  color: var(--stub-ink);
+  transform: rotate(-3deg);
+}
+.study.C .mine .mark {
+  color: var(--stub-ink);
+}
+.study.C .open {
+  background: none;
+  border-style: dashed;
+  box-shadow: none;
+  margin: 0;
+}
+.study.C .kick {
+  position: absolute;
+  right: 4px;
+  top: 0;
+}
+.study.C .action {
+  display: flex;
+  justify-content: end;
+  gap: 20px;
+  padding-top: 22px;
+}
+.study.C .action button {
+  width: 45%;
+  box-shadow: none;
+}
+
+.prototype-switcher {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #16161b;
+  color: white;
+  box-shadow: 0 4px 20px #0004;
+  border: 1px solid #666;
+  border-radius: 20px;
+  padding: 7px;
+  width: max-content;
+  max-width: 96vw;
+  font: 600 13px var(--font-geist-sans);
+  color-scheme: dark;
+}
+.prototype-switcher div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.prototype-switcher strong {
+  min-width: 114px;
+  text-align: center;
+}
+.prototype-switcher :is(select, button) {
+  border-radius: 12px;
+  background: #35353d;
+  min-height: 34px;
+  padding: 0 8px;
+  cursor: pointer;
+}
+.prototype-switcher div button {
+  font-size: 19px;
+  width: 36px;
+}
+.prototype-switcher :is(select, button):hover {
+  background: #565665;
+}
+@media (max-width: 980px) {
+  .study .columns {
+    grid-template-columns: 1.1fr 1fr;
+  }
+  .study.A .chat {
+    grid-column: 1/-1;
+  }
+  .study.B {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .study.C .seats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+  .study.C .seat {
+    min-height: 145px;
+  }
+}
+@media (max-width: 740px) {
+  .study,
+  .study .columns {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+  .study {
+    max-width: 510px;
+    padding: 12px 18px 26px 14px;
+    gap: 22px;
+  }
+  .study .bill,
+  .study.B .bill {
+    flex-direction: column;
+    gap: 16px;
+    padding: 0;
+  }
+  .study.B .bill {
+    padding: 14px 18px 20px;
+  }
+  .study .title,
+  .study.C .title {
+    width: 100%;
+    justify-content: center;
+  }
+  .study .title img,
+  .study.B .title img,
+  .study.C .title img {
+    width: 96px;
+  }
+  .study .invite,
+  .study.B .invite {
+    width: 98%;
+  }
+  .study.B .sheet .settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .study.B .action,
+  .study.C .action {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .study.B .action button,
+  .study.C .action button {
+    width: 100%;
+  }
+  .study.C {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "invite" "players" "settings" "chat";
+  }
+  .study.C .seat {
+    min-height: 116px;
+    gap: 3px;
+  }
+  .study fieldset + fieldset {
+    margin-top: 14px;
+  }
+  .study .chat {
+    height: 320px;
+  }
+  .study .seat {
+    gap: 5px;
+  }
+  .study section {
+    padding: 16px 12px;
+  }
+  .study h2 {
+    margin: -16px -12px 12px;
+    padding: 12px;
+  }
+  .prototype-switcher {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    width: min(390px, 96vw);
+    gap: 3px;
+    bottom: 6px;
+    font-size: clamp(10px, 3vw, 12px);
+  }
+  .prototype-switcher div {
+    grid-column: 1/-1;
+    grid-row: 2;
+    padding-left: 46px;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .prototype-switcher :is(select, button) {
+    padding: 0 3px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .app-shell:has(.study) footer {
+    padding-bottom: 100px;
+  }
+}
