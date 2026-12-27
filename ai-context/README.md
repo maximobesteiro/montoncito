@@ -5,6 +5,7 @@ These documents are the detailed reference material for agents working on Monton
 - [game-rules.md](./game-rules.md): rules, setup, turn flow, actions, invariants, and variants.
 - [system-architecture.md](./system-architecture.md): application boundaries, REST/WebSocket responsibilities, authoritative state, persistence, scaling, and protocol concerns.
 - [ui-vision.md](./ui-vision.md): visual direction, screen structure, interaction model, frontend architecture, and delivery phases.
+- [wild-print-palettes.md](./wild-print-palettes.md): approved Home colors and five alternatives for future exploration.
 
 ## Reading guide
 
