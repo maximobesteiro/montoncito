@@ -501,7 +501,7 @@ it.each(["invite", "Join a Game"])(
       fireEvent.change(screen.getByRole("textbox"), {
         target: { value: "sample-room" },
       });
-      fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+      fireEvent.click(screen.getByRole("button", { name: "Join" }));
       await waitFor(() =>
         expect(harness.router.push).toHaveBeenCalledWith("/room/sample-room"),
       );

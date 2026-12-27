@@ -10,11 +10,42 @@ interface ModalProps {
   busy?: boolean;
   onCancel: () => void;
   onConfirm?: () => void;
+  confirmForm?: string;
+  confirmDisabled?: boolean;
   confirmText?: string;
   cancelText?: string;
   showCloseIcon?: boolean;
   showActions?: boolean;
+  variant?: "framed";
+  scrollLabel?: string;
 }
+
+const modalStyles = {
+  default: {
+    panel:
+      "app-modal brutal-border bg-card text-text-primary brutal-shadow p-6 max-w-lg w-[calc(100%-2rem)] m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto",
+    close:
+      "absolute top-4 right-4 brutal-border w-8 h-8 flex items-center justify-center bg-card hover:bg-surface font-bold text-l cursor-pointer",
+    closeLabel: "Close",
+    title: "text-2xl font-bold mb-4 pr-10",
+    body: undefined,
+    actions: "flex gap-4 justify-end",
+    cancel:
+      "brutal-button bg-btn-neutral text-text-on-dark hover:bg-btn-neutral-hover",
+    confirm:
+      "brutal-button bg-btn-primary text-text-on-dark hover:bg-btn-primary-hover",
+  },
+  framed: {
+    panel: "app-modal app-modal-framed",
+    close: "dialog-action dialog-close",
+    closeLabel: "Close dialog",
+    title: "dialog-title",
+    body: "dialog-body",
+    actions: "dialog-actions",
+    cancel: "dialog-action",
+    confirm: "dialog-action dialog-action-primary",
+  },
+};
 
 export function Modal({
   isOpen,
@@ -24,14 +55,19 @@ export function Modal({
   busy = false,
   onCancel,
   onConfirm,
+  confirmForm,
+  confirmDisabled = false,
   confirmText = "Confirm",
   cancelText = "Cancel",
   showCloseIcon = true,
   showActions = true,
+  variant,
+  scrollLabel,
 }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const backdropPress = useRef(false);
+  const styles = modalStyles[variant ?? "default"];
   useEffect(() => {
     const panel = dialog.current;
     if (!isOpen || !panel) return;
@@ -65,7 +101,7 @@ export function Modal({
       aria-labelledby={titleId}
       aria-modal="true"
       aria-busy={busy}
-      className="app-modal brutal-border bg-card text-text-primary brutal-shadow p-6 max-w-lg w-[calc(100%-2rem)] m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      className={styles.panel}
       onCancel={(event) => {
         event.preventDefault();
         dismiss();
@@ -108,38 +144,46 @@ export function Modal({
           type="button"
           onClick={dismiss}
           disabled={busy || !dismissible}
-          className="absolute top-4 right-4 brutal-border w-8 h-8 flex items-center justify-center bg-card hover:bg-surface font-bold text-l cursor-pointer"
-          aria-label="Close"
+          className={styles.close}
+          aria-label={styles.closeLabel}
         >
           ×
         </button>
       )}
 
       {/* Title */}
-      <h2 id={titleId} className="text-2xl font-bold mb-4 pr-10">
+      <h2 id={titleId} className={styles.title}>
         {title}
       </h2>
 
       {/* Content */}
-      <div className={showActions ? "mb-6" : undefined}>{children}</div>
+      <div
+        className={styles.body ?? (showActions ? "mb-6" : undefined)}
+        role={scrollLabel ? "region" : undefined}
+        aria-label={scrollLabel}
+        tabIndex={scrollLabel ? 0 : undefined}
+      >
+        {children}
+      </div>
 
       {/* Buttons */}
       {showActions && (
-        <div className="flex gap-4 justify-end">
+        <div className={styles.actions}>
           <button
             type="button"
             onClick={dismiss}
             disabled={busy || !dismissible}
-            className="brutal-button bg-btn-neutral text-text-on-dark hover:bg-btn-neutral-hover"
+            className={styles.cancel}
           >
             {cancelText}
           </button>
-          {onConfirm && (
+          {(onConfirm || confirmForm) && (
             <button
-              type="button"
+              type={confirmForm ? "submit" : "button"}
+              form={confirmForm}
               onClick={onConfirm}
-              disabled={busy}
-              className="brutal-button bg-btn-primary text-text-on-dark hover:bg-btn-primary-hover"
+              disabled={busy || confirmDisabled}
+              className={styles.confirm}
             >
               {confirmText}
             </button>

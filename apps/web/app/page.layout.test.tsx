@@ -122,11 +122,16 @@ it("contains modal focus, blocks background interaction and restores the opener 
     expect(await dialog.evaluate((element) => element.matches(":modal"))).toBe(
       true,
     );
-    await input.press("Shift+Tab");
+    const focused = () =>
+      page.evaluate(() => document.activeElement?.textContent);
+    for (const name of ["Shuffle", "Cancel", "Save"]) {
+      await page.keyboard.press("Tab");
+      expect(await focused()).toBe(name);
+    }
+    await page.keyboard.press("Tab");
+    const close = dialog.getByRole("button", { name: "Close dialog" });
     expect(
-      await dialog
-        .getByRole("button", { name: "Cancel" })
-        .evaluate((element) => element === document.activeElement),
+      await close.evaluate((element) => element === document.activeElement),
     ).toBe(true);
     await page.keyboard.press("Tab");
     expect(
@@ -140,6 +145,14 @@ it("contains modal focus, blocks background interaction and restores the opener 
     ).toBe(true);
     await input.fill("Discard this draft");
     await page.keyboard.press("Escape");
+    expect(await dialog.count()).toBe(0);
+    expect(
+      await opener.evaluate((element) => element === document.activeElement),
+    ).toBe(true);
+    await opener.click();
+    expect(await input.inputValue()).toBe(nickname);
+    await input.fill("Discard again");
+    await close.click();
     expect(await dialog.count()).toBe(0);
     expect(
       await opener.evaluate((element) => element === document.activeElement),
@@ -168,6 +181,18 @@ it("keeps the perforated ticket end interactive and restores focus after dismiss
         .getByRole("textbox", { name: "Game ID" })
         .evaluate((element) => element === document.activeElement),
     ).toBe(true);
+    await page.keyboard.press("Tab");
+    expect(
+      await joinDialog
+        .getByRole("button", { name: "Cancel" })
+        .evaluate((element) => element === document.activeElement),
+    ).toBe(true);
+    await page.keyboard.press("Tab");
+    expect(
+      await joinDialog
+        .getByRole("button", { name: "Join", exact: true })
+        .evaluate((element) => element === document.activeElement),
+    ).toBe(true);
     await page.keyboard.press("Escape");
     expect(await joinDialog.count()).toBe(0);
     expect(
@@ -190,11 +215,102 @@ it("keeps the perforated ticket end interactive and restores focus after dismiss
     await page.keyboard.press("Enter");
     const rulesDialog = page.getByRole("dialog", { name: "How to Play" });
     await rulesDialog.getByRole("heading", { name: "Objective" }).waitFor();
+    const rulesContent = rulesDialog.getByRole("region", {
+      name: "Game rules",
+    });
+    const icon = rulesDialog.getByRole("button", { name: "Close dialog" });
+    const close = rulesDialog.getByRole("button", {
+      name: "Close",
+      exact: true,
+    });
+    const controls = await Promise.all([
+      icon.boundingBox(),
+      close.boundingBox(),
+    ]);
+    await page.keyboard.press("Tab");
+    expect(
+      await rulesContent.evaluate(
+        (element) =>
+          element === document.activeElement &&
+          element.matches(":focus-visible"),
+      ),
+    ).toBe(true);
+    await page.keyboard.press("End");
+    await page.waitForFunction(
+      () => (document.activeElement?.scrollTop ?? 0) > 0,
+    );
+    expect(
+      await Promise.all([icon.boundingBox(), close.boundingBox()]),
+    ).toEqual(controls);
+    expect(controls[0]!.x + controls[0]!.width).toBeLessThan(320);
+    expect(controls[1]!.y + controls[1]!.height).toBeLessThan(640);
     await page.keyboard.press("Escape");
     expect(await rulesDialog.count()).toBe(0);
     expect(
       await rules.evaluate((element) => element === document.activeElement),
     ).toBe(true);
+  } finally {
+    await page.close();
+  }
+});
+
+it("uses B · Ink for all three Home dialogs even with Dark selected", async () => {
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 640 },
+    colorScheme: "dark",
+  });
+  page.setDefaultTimeout(3000);
+  try {
+    await mountHome(page);
+    const ink = "rgb(34, 19, 27)";
+    const cream = "rgb(255, 243, 204)";
+    for (const [title, opener, primary] of [
+      ["Join a Game", "Join a Game", "Join"],
+      ["How to Play", "How to Play", undefined],
+      ["Edit nickname", `Edit nickname: ${nickname}`, "Save"],
+    ] as const) {
+      await page.getByRole("button", { name: opener, exact: true }).click();
+      await page.mouse.move(2, 2);
+      const dialog = page.getByRole("dialog", { name: title });
+      expect(
+        await dialog.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return [
+            style.backgroundColor,
+            style.color,
+            style.borderTopColor,
+            style.borderRadius,
+            style.boxShadow,
+          ];
+        }),
+      ).toEqual([cream, ink, ink, "0px", `${ink} 8px 8px 0px 0px`]);
+      const secondary = dialog.getByRole("button", {
+        name: primary ? "Cancel" : "Close",
+        exact: true,
+      });
+      const colors = (element: Element) => {
+        const style = getComputedStyle(element);
+        return [style.backgroundColor, style.color];
+      };
+      expect(await secondary.evaluate(colors)).toEqual([cream, ink]);
+      const secondaryBox = (await secondary.boundingBox())!;
+      if (primary) {
+        const action = dialog.getByRole("button", {
+          name: primary,
+          exact: true,
+        });
+        expect(await action.evaluate(colors)).toEqual([ink, cream]);
+        const actionBox = (await action.boundingBox())!;
+        expect(secondaryBox.x + secondaryBox.width).toBeLessThan(actionBox.x);
+        expect(secondaryBox.y).toBe(actionBox.y);
+      } else {
+        const icon = (await dialog
+          .getByRole("button", { name: "Close dialog" })
+          .boundingBox())!;
+        expect(secondaryBox.x + secondaryBox.width).toBe(icon.x + icon.width);
+      }
+      await secondary.click();
+    }
   } finally {
     await page.close();
   }
@@ -354,6 +470,9 @@ it("discards backdrop drafts but prevents backdrop/Escape dismissal and repeated
       await page
         .getByRole("button", { name: "Cancel", exact: true })
         .isDisabled(),
+    ).toBe(true);
+    expect(
+      await page.getByRole("button", { name: "Close dialog" }).isDisabled(),
     ).toBe(true);
     expect(requests).toBe(1);
     release();

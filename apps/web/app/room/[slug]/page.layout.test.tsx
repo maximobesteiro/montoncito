@@ -200,11 +200,25 @@ it.each([320, 360, 390, 768])(
   },
 );
 
-it.each(["header", "row"])(
-  "contains focus and restores the %s opener after keyboard, Cancel and backdrop dismissal",
-  async (source) => {
+it.each([
+  {
+    source: "header",
+    colorScheme: "light",
+    surface: "rgb(255, 255, 255)",
+    primary: "rgb(59, 130, 246)",
+  },
+  {
+    source: "row",
+    colorScheme: "dark",
+    surface: "rgb(20, 20, 20)",
+    primary: "rgb(96, 165, 250)",
+  },
+] as const)(
+  "uses the $colorScheme Lobby theme and restores focus to the $source opener after dismissal",
+  async ({ source, colorScheme, surface, primary }) => {
     const page = await browser.newPage({
       viewport: { width: 390, height: 800 },
+      colorScheme,
     });
     page.setDefaultTimeout(3000);
     try {
@@ -214,10 +228,26 @@ it.each(["header", "row"])(
           source === "header" ? `Edit nickname: ${nickname}` : "Edit nickname",
         exact: true,
       });
-      for (const dismissal of ["Escape", "Cancel", "backdrop"]) {
+      for (const dismissal of [
+        "Escape",
+        "Cancel",
+        "backdrop",
+        "Close dialog",
+      ]) {
         await opener.click();
+        await page.mouse.move(2, 2);
         const dialog = page.getByRole("dialog", { name: "Edit nickname" });
         const input = dialog.getByRole("textbox", { name: "Nickname" });
+        const close = dialog.getByRole("button", { name: "Close dialog" });
+        const background = (element: Element) =>
+          getComputedStyle(element).backgroundColor;
+        expect(await dialog.evaluate(background)).toBe(surface);
+        expect(await close.evaluate(background)).toBe(surface);
+        expect(
+          await dialog
+            .getByRole("button", { name: "Save" })
+            .evaluate(background),
+        ).toBe(primary);
         expect(await input.inputValue()).toBe(nickname);
         expect(
           await input.evaluate((element) => element === document.activeElement),
@@ -227,9 +257,7 @@ it.each(["header", "row"])(
         ).toBe(true);
         await input.press("Shift+Tab");
         expect(
-          await dialog
-            .getByRole("button", { name: "Cancel" })
-            .evaluate((element) => element === document.activeElement),
+          await close.evaluate((element) => element === document.activeElement),
         ).toBe(true);
         await page.keyboard.press("Tab");
         expect(
@@ -237,9 +265,8 @@ it.each(["header", "row"])(
         ).toBe(true);
         await input.fill("Discard this draft");
         if (dismissal === "backdrop") await page.mouse.click(2, 2);
-        else if (dismissal === "Cancel")
-          await dialog.getByRole("button", { name: "Cancel" }).click();
-        else await input.press("Escape");
+        else if (dismissal === "Escape") await input.press("Escape");
+        else await dialog.getByRole("button", { name: dismissal }).click();
         expect(await dialog.count()).toBe(0);
         expect(
           await opener.evaluate(
@@ -253,7 +280,7 @@ it.each(["header", "row"])(
   },
 );
 
-it.each(["Escape", "Cancel", "backdrop"])(
+it.each(["Escape", "Cancel", "backdrop", "Close dialog"])(
   "contains admission focus and returns Home on %s without confirming the draft",
   async (dismissal) => {
     const page = await browser.newPage({
@@ -275,7 +302,7 @@ it.each(["Escape", "Cancel", "backdrop"])(
       await input.press("Shift+Tab");
       expect(
         await dialog
-          .getByRole("button", { name: "Cancel" })
+          .getByRole("button", { name: "Close dialog" })
           .evaluate((element) => element === document.activeElement),
       ).toBe(true);
       await page.keyboard.press("Tab");
@@ -302,9 +329,8 @@ it.each(["Escape", "Cancel", "backdrop"])(
         ),
       ).toBe(true);
       if (dismissal === "backdrop") await page.mouse.click(2, 2);
-      else if (dismissal === "Cancel")
-        await dialog.getByRole("button", { name: "Cancel" }).click();
-      else await input.press("Escape");
+      else if (dismissal === "Escape") await input.press("Escape");
+      else await dialog.getByRole("button", { name: dismissal }).click();
       await page.getByRole("button", { name: /Casual Game/ }).waitFor();
       expect(new URL(page.url()).pathname).toBe("/");
       expect(await dialog.count()).toBe(0);
@@ -349,6 +375,9 @@ it("submits admission with Enter once and blocks Escape, backdrop and controls u
     expect(await input.isDisabled()).toBe(true);
     expect(
       await dialog.getByRole("button", { name: "Cancel" }).isDisabled(),
+    ).toBe(true);
+    expect(
+      await dialog.getByRole("button", { name: "Close dialog" }).isDisabled(),
     ).toBe(true);
     expect(
       await dialog.getByRole("button", { name: "Shuffle" }).isDisabled(),

@@ -1697,7 +1697,7 @@ it("edits only your Lobby row, delivers live renames, preserves readiness and re
     const slug = host.page.url().split("/").pop()!;
     await guest.page.getByRole("button", { name: /Join a Game/ }).click();
     await guest.page.getByPlaceholder("Enter game ID").fill(slug);
-    await guest.page.getByRole("button", { name: "Confirm" }).click();
+    await guest.page.getByRole("button", { name: "Join", exact: true }).click();
     await guest.page.getByText("Moki (you)", { exact: true }).waitFor();
     await host.page.getByText("Moki", { exact: true }).waitFor();
     for (const player of [host, guest]) {
@@ -1784,7 +1784,7 @@ it.each(["ready", "settings"])(
       const slug = host.page.url().split("/").pop()!;
       await guest.page.getByRole("button", { name: /Join a Game/ }).click();
       await guest.page.getByPlaceholder("Enter game ID").fill(slug);
-      await guest.page.getByRole("button", { name: "Confirm" }).click();
+      await guest.page.getByRole("button", { name: "Join", exact: true }).click();
       await guest.page.getByText("Moki (you)", { exact: true }).waitFor();
       const target = operation === "ready" ? guest : host;
       const path =
@@ -2027,7 +2027,7 @@ it.each(["before", "after"] as const)(
       const slug = host.page.url().split("/").pop()!;
       await guest.page.getByRole("button", { name: /Join a Game/ }).click();
       await guest.page.getByPlaceholder("Enter game ID").fill(slug);
-      await guest.page.getByRole("button", { name: "Confirm" }).click();
+      await guest.page.getByRole("button", { name: "Join", exact: true }).click();
       await guest.page.getByText("Moki (you)", { exact: true }).waitFor();
       await guest.page.getByRole("checkbox", { name: "I'm Ready" }).click();
       await host.page.locator('[title="Ready"]').waitFor();
@@ -2200,7 +2200,7 @@ it("keeps the invite draft recoverable when a suggestion is taken, then reconcil
     await guest.page.getByRole("button", { name: /Join a Game/ }).click();
     await guest.page.getByPlaceholder("Enter game ID").fill(slug);
     await guest.page
-      .getByRole("button", { name: "Confirm", exact: true })
+      .getByRole("button", { name: "Join", exact: true })
       .click();
     const input = guest.page.getByRole("textbox", {
       name: "Nickname",
@@ -2305,7 +2305,7 @@ it("shows pending join initialization and a recoverable error inside the join di
     });
     await page.getByRole("button", { name: /Join a Game/ }).click();
     await page.getByPlaceholder("Enter game ID").fill("test-1234");
-    await page.getByRole("button", { name: "Confirm" }).click();
+    await page.getByRole("button", { name: "Join", exact: true }).click();
     const joining = page.getByRole("button", { name: "Joining..." });
     await joining.waitFor();
     expect(await joining.isDisabled()).toBe(true);
@@ -2322,7 +2322,7 @@ it("shows pending join initialization and a recoverable error inside the join di
       .getByText("Couldn't load your nickname. Please try again.")
       .waitFor();
     expect(
-      await page.getByRole("button", { name: "Confirm" }).isEnabled(),
+      await page.getByRole("button", { name: "Join", exact: true }).isEnabled(),
     ).toBe(true);
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     expect(new URL(page.url()).pathname).toBe("/");
@@ -2720,7 +2720,7 @@ async function lobby(
   await alice.page.locator('input[type="number"]').last().fill("2");
   await bob.page.getByRole("button", { name: /Join a Game/ }).click();
   await bob.page.getByPlaceholder("Enter game ID").fill(slug);
-  await bob.page.getByRole("button", { name: "Confirm" }).click();
+  await bob.page.getByRole("button", { name: "Join", exact: true }).click();
   await bob.page.getByText("Alice", { exact: true }).waitFor();
   await alice.page.getByText("Bob", { exact: true }).waitFor();
   await chat(alice.page, "From the Lobby");
@@ -2798,7 +2798,7 @@ it.each([1440, 390])(
       const nextBob = await nextTab(bob.page);
       await nextBob.getByRole("button", { name: /Join a Game/ }).click();
       await nextBob.getByPlaceholder("Enter game ID").fill(nextSlug);
-      await nextBob.getByRole("button", { name: "Confirm" }).click();
+      await nextBob.getByRole("button", { name: "Join", exact: true }).click();
       await nextBob.getByText("Alice", { exact: true }).waitFor();
       await nextAlice
         .getByRole("button", { name: "Edit nickname", exact: true })

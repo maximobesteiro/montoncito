@@ -214,9 +214,10 @@ export default function Home() {
 
       <Modal
         isOpen={isJoinModalOpen}
+        variant="framed"
         title="Join a Game"
         busy={entering}
-        confirmText={entering ? "Joining..." : "Confirm"}
+        confirmText={entering ? "Joining..." : "Join"}
         onCancel={() => {
           setIsJoinModalOpen(false);
           setGameId("");
@@ -232,7 +233,7 @@ export default function Home() {
           onChange={(e) => setGameId(e.target.value)}
           maxLength={10}
           placeholder="Enter game ID"
-          className="w-full brutal-border px-3 py-2 bg-card"
+          className="dialog-input"
         />
         {joinError && (
           <p role="alert" className="mt-3">

@@ -318,6 +318,27 @@
   /* Typography - Using CSS variables for font families */
   --brutal-font-heading: var(--font-geist-sans);
   --brutal-font-body: var(--font-geist-mono);
+  --color-dialog-primary-foreground: var(--color-brutal-black);
+}
+
+/* Resolve aliases again wherever the active palette changes. */
+:root,
+.dark,
+.app-shell:has(.wild-print) {
+  --color-dialog-surface: var(--color-card);
+  --color-dialog-foreground: var(--color-text-primary);
+  --color-dialog-outline: var(--color-brutal-border);
+  --color-dialog-shadow: var(--color-brutal-shadow);
+  --color-dialog-primary-background: var(--color-btn-primary);
+  --color-dialog-primary-hover: color-mix(
+    in srgb,
+    var(--color-dialog-primary-background) 92%,
+    var(--color-dialog-primary-foreground)
+  );
+  --color-dialog-secondary-background: var(--color-card);
+  --color-dialog-secondary-foreground: var(--color-text-primary);
+  --color-dialog-secondary-hover: var(--color-surface);
+  --color-dialog-focus: var(--color-foreground);
 }
 
 /* Neo-Brutalist Utility Classes */
@@ -369,4 +390,111 @@ body {
 /* Native modal top layer contains focus and makes the application inert. */
 .app-modal::backdrop {
   background: var(--color-overlay, rgb(0 0 0 / 50%));
+}
+
+.app-modal-framed:modal {
+  --dialog-inset: clamp(1rem, 4vw, 1.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: var(--dialog-inset);
+  border: var(--width-brutal) solid var(--color-dialog-outline);
+  background: var(--color-dialog-surface);
+  color: var(--color-dialog-foreground);
+  box-shadow: 8px 8px 0 var(--color-dialog-shadow);
+  overflow: hidden;
+}
+
+.dialog-title {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: 44px;
+  padding-inline-end: 3.5rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.dialog-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* Room for focus rings inside the scroller without shifting its content. */
+  padding: 6px;
+  margin-inline: -6px;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.dialog-action,
+.dialog-input {
+  min-height: 44px;
+  border: var(--width-brutal) solid var(--color-dialog-outline);
+  padding: 0.45rem 0.9rem;
+}
+
+.dialog-action {
+  --dialog-action-hover: var(--color-dialog-secondary-hover);
+  background: var(--color-dialog-secondary-background);
+  color: var(--color-dialog-secondary-foreground);
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.dialog-action-primary {
+  --dialog-action-hover: var(--color-dialog-primary-hover);
+  background: var(--color-dialog-primary-background);
+  color: var(--color-dialog-primary-foreground);
+}
+
+.dialog-close {
+  position: absolute;
+  inset-block-start: var(--dialog-inset);
+  inset-inline-end: var(--dialog-inset);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+.dialog-action:enabled:hover {
+  background: var(--dialog-action-hover);
+  box-shadow: 2px 2px 0 var(--color-dialog-shadow);
+}
+
+.dialog-action:enabled:active {
+  box-shadow: inset 2px 2px 0 var(--color-dialog-shadow);
+}
+
+.dialog-action:disabled,
+.dialog-input:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.dialog-input {
+  width: 100%;
+  min-width: 0;
+  background: var(--color-dialog-surface);
+  color: var(--color-dialog-foreground);
+}
+
+.dialog-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.app-modal.app-modal-framed :focus-visible {
+  outline: 3px solid var(--color-dialog-focus);
+  outline-offset: 3px;
 }

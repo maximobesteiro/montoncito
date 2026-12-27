@@ -27,6 +27,7 @@
   --color-btn-neutral: #48313d;
   --color-btn-neutral-hover: var(--ink);
   --color-text-on-dark: var(--cream);
+  --color-dialog-primary-foreground: var(--cream);
   background: var(--paper);
   color: var(--ink);
   color-scheme: light;
