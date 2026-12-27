@@ -120,10 +120,10 @@ export function NicknameEditor({
           {error}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="nickname-actions flex flex-wrap gap-2">
         <button
           type="button"
-          className={buttonClass}
+          className={`dialog-secondary nickname-shuffle ${buttonClass}`}
           disabled={
             saving ||
             shuffling ||
@@ -162,19 +162,19 @@ export function NicknameEditor({
           {shuffling ? "Shuffling..." : "Shuffle"}
         </button>
         <button
-          type="submit"
-          className={buttonClass}
-          disabled={saving || shuffling}
-        >
-          {saving ? "Saving..." : "Save"}
-        </button>
-        <button
           type="button"
-          className={buttonClass}
+          className={`dialog-secondary ${buttonClass}`}
           disabled={saving}
           onClick={onCancel}
         >
           Cancel
+        </button>
+        <button
+          type="submit"
+          className={`dialog-primary ${buttonClass}`}
+          disabled={saving || shuffling}
+        >
+          {saving ? "Saving..." : "Save"}
         </button>
       </div>
     </form>

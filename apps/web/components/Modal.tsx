@@ -1,6 +1,11 @@
 "use client";
 
-import { ReactNode, useEffect, useId, useRef } from "react";
+import { ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  readDialogPreview,
+  DialogPreviewSwitcher,
+  type DialogPreview,
+} from "./DialogPreview.prototype";
 
 interface ModalProps {
   isOpen: boolean;
@@ -32,6 +37,10 @@ export function Modal({
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const backdropPress = useRef(false);
+  const [preview, setPreview] = useState<DialogPreview | null>(null);
+  useEffect(() => {
+    if (isOpen) setPreview(readDialogPreview(title));
+  }, [isOpen, title]);
   useEffect(() => {
     const panel = dialog.current;
     if (!isOpen || !panel) return;
@@ -65,6 +74,7 @@ export function Modal({
       aria-labelledby={titleId}
       aria-modal="true"
       aria-busy={busy}
+      data-dialog-preview={preview ?? undefined}
       className="app-modal brutal-border bg-card text-text-primary brutal-shadow p-6 max-w-lg w-[calc(100%-2rem)] m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto"
       onCancel={(event) => {
         event.preventDefault();
@@ -103,12 +113,12 @@ export function Modal({
       }}
     >
       {/* Close icon */}
-      {showCloseIcon && (
+      {(showCloseIcon || preview) && (
         <button
           type="button"
           onClick={dismiss}
           disabled={busy || !dismissible}
-          className="absolute top-4 right-4 brutal-border w-8 h-8 flex items-center justify-center bg-card hover:bg-surface font-bold text-l cursor-pointer"
+          className="dialog-close absolute top-4 right-4 brutal-border w-8 h-8 flex items-center justify-center bg-card hover:bg-surface font-bold text-l cursor-pointer"
           aria-label="Close"
         >
           ×
@@ -116,21 +126,23 @@ export function Modal({
       )}
 
       {/* Title */}
-      <h2 id={titleId} className="text-2xl font-bold mb-4 pr-10">
+      <h2 id={titleId} className="dialog-title text-2xl font-bold mb-4 pr-10">
         {title}
       </h2>
 
       {/* Content */}
-      <div className={showActions ? "mb-6" : undefined}>{children}</div>
+      <div className={showActions ? "dialog-body mb-6" : "dialog-body"}>
+        {children}
+      </div>
 
       {/* Buttons */}
       {showActions && (
-        <div className="flex gap-4 justify-end">
+        <div className="dialog-actions flex gap-4 justify-end">
           <button
             type="button"
             onClick={dismiss}
             disabled={busy || !dismissible}
-            className="brutal-button bg-btn-neutral text-text-on-dark hover:bg-btn-neutral-hover"
+            className="dialog-secondary brutal-button bg-btn-neutral text-text-on-dark hover:bg-btn-neutral-hover"
           >
             {cancelText}
           </button>
@@ -139,12 +151,15 @@ export function Modal({
               type="button"
               onClick={onConfirm}
               disabled={busy}
-              className="brutal-button bg-btn-primary text-text-on-dark hover:bg-btn-primary-hover"
+              className="dialog-primary brutal-button bg-btn-primary text-text-on-dark hover:bg-btn-primary-hover"
             >
               {confirmText}
             </button>
           )}
         </div>
+      )}
+      {preview && (
+        <DialogPreviewSwitcher current={preview} onChange={setPreview} />
       )}
     </dialog>
   );

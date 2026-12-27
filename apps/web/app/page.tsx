@@ -216,7 +216,7 @@ export default function Home() {
         isOpen={isJoinModalOpen}
         title="Join a Game"
         busy={entering}
-        confirmText={entering ? "Joining..." : "Confirm"}
+        confirmText={entering ? "Joining..." : "Join"}
         onCancel={() => {
           setIsJoinModalOpen(false);
           setGameId("");

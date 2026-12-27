@@ -1,0 +1,157 @@
+/* Throwaway palette study. Shared layout makes the contrast and scope comparable. */
+.app-modal[data-dialog-preview]:modal {
+  --dialog-secondary: var(--color-card);
+  --dialog-secondary-ink: var(--color-text-primary);
+  --dialog-primary: var(--color-btn-primary);
+  --dialog-primary-ink: var(--color-text-on-dark);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 11rem);
+  padding: clamp(1rem, 4vw, 1.5rem);
+  overflow: visible;
+}
+
+[data-dialog-preview] .dialog-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 6px;
+  margin-inline: -6px;
+}
+
+[data-dialog-preview] .dialog-body > .overflow-y-auto {
+  max-height: none;
+  overflow: visible;
+}
+
+[data-dialog-preview] :is(.dialog-title, .dialog-actions) {
+  flex-shrink: 0;
+}
+
+.app-shell:has(.wild-print) .app-modal[data-dialog-preview],
+.app-modal[data-dialog-preview="carry"] {
+  --dialog-ink: #22131b;
+  --dialog-cream: #fff3cc;
+  --dialog-vermilion: #ff4727;
+  --color-card: var(--dialog-cream);
+  --color-surface: color-mix(
+    in srgb,
+    var(--dialog-ink) 8%,
+    var(--dialog-cream)
+  );
+  --color-warning-bg: #ffadca;
+  --color-text-primary: var(--dialog-ink);
+  --color-text-muted: var(--dialog-ink);
+  --color-brutal-border: var(--dialog-ink);
+  --color-brutal-shadow: var(--dialog-ink);
+  --dialog-secondary: var(--dialog-cream);
+  --dialog-secondary-ink: var(--dialog-ink);
+  --dialog-primary: var(--dialog-vermilion);
+  --dialog-primary-ink: var(--dialog-ink);
+  color-scheme: light;
+}
+
+.app-shell:has(.wild-print) .app-modal[data-dialog-preview="ink"] {
+  --dialog-primary: var(--dialog-ink);
+  --dialog-primary-ink: var(--dialog-cream);
+}
+
+[data-dialog-preview] .dialog-title {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding-inline-end: 3.5rem;
+}
+
+[data-dialog-preview] .dialog-close {
+  top: clamp(1rem, 4vw, 1.5rem);
+  right: clamp(1rem, 4vw, 1.5rem);
+  width: 44px;
+  height: 44px;
+  font-size: 1.25rem;
+}
+
+[data-dialog-preview] :is(.dialog-actions, .nickname-actions) {
+  gap: 0.75rem;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+[data-dialog-preview] .nickname-actions {
+  display: grid;
+  grid-template-columns: 1fr repeat(2, max-content);
+}
+
+[data-dialog-preview] .nickname-shuffle {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-bottom: 0.5rem;
+}
+
+[data-dialog-preview] .nickname-actions button:nth-child(2) {
+  grid-column: 2;
+}
+
+[data-dialog-preview] :is(.dialog-primary, .dialog-secondary) {
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  font-weight: 750;
+}
+
+[data-dialog-preview] :is(.dialog-secondary, .dialog-close) {
+  background: var(--dialog-secondary);
+  color: var(--dialog-secondary-ink);
+}
+
+[data-dialog-preview] .dialog-primary {
+  background: var(--dialog-primary);
+  color: var(--dialog-primary-ink);
+}
+
+[data-dialog-preview]
+  :is(.dialog-primary, .dialog-secondary, .dialog-close):enabled:hover {
+  box-shadow: 2px 2px 0 var(--color-brutal-shadow);
+}
+
+[data-dialog-preview] :focus-visible {
+  outline: 3px solid var(--color-text-primary);
+  outline-offset: 3px;
+}
+
+.dialog-preview-switcher {
+  position: fixed;
+  inset: auto 0.5rem max(0.5rem, env(safe-area-inset-bottom));
+  width: fit-content;
+  max-width: calc(100% - 1rem);
+  margin-inline: auto;
+  padding: 0.45rem;
+  border: 2px solid #fff;
+  background: #22131b;
+  color: #fff;
+  font:
+    600 0.75rem/1.35 system-ui,
+    sans-serif;
+  text-align: center;
+}
+
+.dialog-preview-switcher div {
+  display: flex;
+  justify-content: center;
+  gap: 0.25rem;
+  margin-top: 0.3rem;
+}
+
+.dialog-preview-switcher button {
+  min-height: 34px;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid #fff;
+  cursor: pointer;
+}
+
+.dialog-preview-switcher button[aria-pressed="true"] {
+  background: #fff;
+  color: #22131b;
+}
+
+.dialog-preview-switcher button:focus-visible {
+  outline-color: #fff;
+}
