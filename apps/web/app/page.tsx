@@ -17,6 +17,7 @@ import {
   startFreshCasualEntry,
   CasualDestinationUnavailableError,
 } from "@/lib/casual-entry";
+import { HomePrototype } from "./home.prototype";
 
 export default function Home() {
   const router = useRouter();
@@ -99,10 +100,9 @@ export default function Home() {
     }
   };
 
-  return (
+  const menu = (
     <div className="flex-1 flex flex-col items-center justify-center bg-background p-4 sm:p-8 font-sans">
-      <GuestHeaderIdentity />
-      <main className="w-full max-w-md flex flex-col gap-4">
+      <div className="w-full max-w-md flex flex-col gap-4">
         {error && <p role="alert">{error}</p>}
         <MenuButton
           title={finding ? "Finding a game..." : "Casual Game"}
@@ -151,8 +151,20 @@ export default function Home() {
           subtitle="Learn the rules and mechanics"
           onClick={() => setIsHowToPlayOpen(true)}
         />
-      </main>
+      </div>
+    </div>
+  );
 
+  return (
+    <>
+      <GuestHeaderIdentity />
+      {process.env.NODE_ENV === "development" ? (
+        <HomePrototype onRules={() => setIsHowToPlayOpen(true)}>
+          {menu}
+        </HomePrototype>
+      ) : (
+        menu
+      )}
       <HowToPlayModal
         isOpen={isHowToPlayOpen}
         onClose={() => setIsHowToPlayOpen(false)}
@@ -185,6 +197,6 @@ export default function Home() {
           </p>
         )}
       </Modal>
-    </div>
+    </>
   );
 }
