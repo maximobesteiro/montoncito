@@ -1,4 +1,4 @@
-// Throwaway: which Wild Print Lobby and Joker placement work best? /room/abc1234?variant=A|B|C
+// Throwaway: which Wild Print Lobby and Joker placement work best? /room/abc1234?variant=A|B|C|D|E
 "use client";
 import { useState, type ReactNode } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
@@ -10,7 +10,13 @@ import { NicknameModal } from "@/components/NicknameModal";
 import { PrototypeSwitcher } from "@/components/PrototypeSwitcher";
 import "./lobby.prototype.css";
 
-const variants = { A: "Bubblegum", B: "Scorecard", C: "Mango Punch" };
+const variants = {
+  A: "Bubblegum",
+  B: "Scorecard",
+  C: "Mango Punch",
+  D: "Cream · List",
+  E: "Cream · Cards",
+};
 type Parts = Record<
   "heading" | "invite" | "players" | "settings" | "chat",
   ReactNode
@@ -62,12 +68,9 @@ export function LobbyPrototype() {
     router = useRouter(),
     path = usePathname();
   const variant =
-    query.get("variant") === "B"
-      ? "B"
-      : query.get("variant") === "C"
-        ? "C"
-        : "A";
-  const Layout = { A: VariantA, B: VariantB, C: VariantC }[variant];
+    Object.keys(variants).find((key) => key === query.get("variant")) ?? "A";
+  const Layout =
+    variant === "B" ? VariantB : variant === "C" ? VariantC : VariantA;
   const joker = query.get("joker") || "host";
   const host = query.get("role") !== "guest";
   const me = host ? 0 : 1;

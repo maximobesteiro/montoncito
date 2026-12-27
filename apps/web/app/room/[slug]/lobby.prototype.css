@@ -6,7 +6,7 @@
   --lift: 5px 5px var(--print);
   --gap: clamp(16px, 2vw, 26px);
 }
-.app-shell:has(.study.B) {
+.app-shell:has(.study:is(.B, .D, .E)) {
   --paper: #fff3cc;
   --ticket: #fff9e6;
 }
@@ -16,7 +16,7 @@
   --band: #ff5082;
   --ink: #421332;
 }
-.dark .app-shell:has(.study.B) {
+.dark .app-shell:has(.study:is(.B, .D, .E)) {
   --paper: #48243b;
   --ticket: #261423;
 }
@@ -442,7 +442,7 @@
   gap: 12px;
   flex: 1;
 }
-.study.C .seat {
+.study:is(.C, .E) .seat {
   position: relative;
   flex-direction: column;
   justify-content: center;
@@ -452,28 +452,28 @@
   border-radius: 12px;
   box-shadow: 4px 4px var(--print);
 }
-.study.C .seat strong {
+.study:is(.C, .E) .seat strong {
   max-width: 100%;
   font-size: 20px;
 }
-.study.C .seat small {
+.study:is(.C, .E) .seat small {
   margin: 0;
 }
-.study.C .mine {
+.study:is(.C, .E) .mine {
   background: var(--pink);
   color: var(--stub-ink);
   transform: rotate(-3deg);
 }
-.study.C .mine .mark {
+.study:is(.C, .E) .mine .mark {
   color: var(--stub-ink);
 }
-.study.C .open {
+.study:is(.C, .E) .open {
   background: none;
   border-style: dashed;
   box-shadow: none;
   margin: 0;
 }
-.study.C .kick {
+.study:is(.C, .E) .kick {
   position: absolute;
   right: 4px;
   top: 0;
@@ -487,6 +487,26 @@
 .study.C .action button {
   width: 45%;
   box-shadow: none;
+}
+
+.study.E .seats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 3px 4px 5px 2px;
+}
+.study.E .seat {
+  min-height: 120px;
+  gap: 3px;
+}
+.study.E .seat strong {
+  font-size: 18px;
+}
+.study.E .seat:not(.mine, .open) {
+  background: var(--paper);
+}
+.study.E .action {
+  padding-top: 6px;
 }
 
 .prototype-switcher {
@@ -537,7 +557,7 @@
   .study .columns {
     grid-template-columns: 1.1fr 1fr;
   }
-  .study.A .chat {
+  .study .columns .chat {
     grid-column: 1/-1;
   }
   .study.B {
