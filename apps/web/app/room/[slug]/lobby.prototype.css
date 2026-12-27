@@ -99,13 +99,74 @@
   color: var(--print);
   transform: rotate(-4deg);
 }
-.study a {
+.study .leave {
   display: inline-block;
   font-size: 14px;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 4px;
   margin: 6px 0 0 5px;
+}
+.study > .leave {
+  justify-self: center;
+  min-height: 40px;
+  margin: 0;
+}
+.exit-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+}
+.study[data-top="compact"] h1 {
+  font: 850 36px/1 var(--font-geist-sans);
+  text-shadow: none;
+  transform: none;
+  color: inherit;
+}
+.study[data-top="compact"] .title img {
+  width: 74px;
+}
+.study[data-top="ticket"] .bill {
+  justify-content: center;
+  gap: 0;
+}
+.study[data-top="ticket"] .title {
+  width: auto;
+}
+.study[data-top="ticket"] .title img {
+  transform: rotate(-14deg);
+  margin: 0 -22px 0 0;
+}
+.study[data-top="ticket"] .invite {
+  width: min(100%, 360px);
+  transform: rotate(-2deg);
+}
+.app-shell:has(.study[data-top="brand"]) .header-brand {
+  display: none;
+}
+.app-shell:has(.study[data-top="brand"]) .header-controls {
+  width: 100%;
+  justify-content: space-between;
+}
+.study .bill-logo {
+  display: block;
+  font:
+    400 clamp(30px, 5vw, 62px) / 1 Coiny,
+    sans-serif;
+  letter-spacing: -0.035em;
+  color: var(--print);
+  transform: rotate(-4deg);
+  text-shadow: 0.03em 0.035em var(--vermilion);
+}
+.study[data-top="brand"] .title img {
+  width: clamp(72px, 10vw, 128px);
+}
+.composition {
+  display: flex;
+  gap: 4px;
 }
 .study .invite {
   width: min(42%, 360px);
@@ -571,7 +632,35 @@
     min-height: 145px;
   }
 }
+@media (max-width: 940px) {
+  .prototype-switcher:has(.composition) {
+    flex-wrap: wrap;
+    width: 620px;
+  }
+  .composition {
+    width: 100%;
+    justify-content: center;
+  }
+  .app-shell:has(.composition) footer {
+    padding-bottom: 144px;
+  }
+}
 @media (max-width: 740px) {
+  .prototype-switcher:has(.composition) {
+    width: min(390px, 96vw);
+  }
+  .composition {
+    grid-column: 1/-1;
+  }
+  .prototype-switcher:has(.composition) div {
+    grid-row: 3;
+  }
+  .study[data-top="ticket"] .title img {
+    margin: 0 0 -22px;
+  }
+  .study[data-top="brand"] .title img {
+    width: 66px;
+  }
   .study,
   .study .columns {
     grid-template-columns: minmax(0, 1fr);

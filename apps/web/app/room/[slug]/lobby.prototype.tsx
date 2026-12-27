@@ -1,6 +1,7 @@
 // Throwaway: which Wild Print Lobby and Joker placement work best? /room/abc1234?variant=A|B|C|D|E
 "use client";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ConfirmationModal } from "@/components/ConfirmationModal";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import {
   HeaderIdentity,
@@ -72,6 +73,12 @@ export function LobbyPrototype() {
   const Layout =
     variant === "B" ? VariantB : variant === "C" ? VariantC : VariantA;
   const joker = query.get("joker") || "host";
+  const comparing = variant === "D" || variant === "E";
+  const top = comparing ? query.get("top") || "original" : "original";
+  const placement = comparing
+    ? query.get("leave") || (top === "original" ? "inline" : "below")
+    : "inline";
+  const leave = top === "ticket" && placement === "inline" ? "below" : placement;
   const host = query.get("role") !== "guest";
   const me = host ? 0 : 1;
   function change(key: string, value: string) {
@@ -94,6 +101,23 @@ export function LobbyPrototype() {
     ["Tito", "Give me a sec…"],
   ]);
   const taken = Math.max(host ? 1 : 2, count);
+  const [confirming, setConfirming] = useState(false);
+  function exit() {
+    if (taken > 1) setConfirming(true);
+    else router.push("/");
+  }
+  useEffect(() => {
+    if (leave !== "none" || taken === 1) return;
+    const logo = document.querySelector<HTMLAnchorElement>(".header-brand");
+    function intercept(event: MouseEvent) {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return;
+      event.preventDefault();
+      setConfirming(true);
+    }
+    logo?.addEventListener("click", intercept);
+    return () => logo?.removeEventListener("click", intercept);
+  }, [leave, taken]);
   const go = taken > 1 && ready;
   const status =
     taken === 1
@@ -107,10 +131,32 @@ export function LobbyPrototype() {
           : `Waiting for ${names[0]} to start`;
   const heading = (
     <div className="title">
-      {joker === "host" && <img src="/joker.svg" alt="" />}
+      {(joker === "host" || (top === "brand" && joker === "brand")) && (
+        <img src="/joker.svg" alt="" />
+      )}
       <div>
-        <h1>Lobby</h1>
-        <a href="/">Leave lobby</a>
+        <h1 className={top === "ticket" || top === "brand" ? "sr-only" : ""}>
+          Lobby
+        </h1>
+        {top === "brand" && (
+          <a
+            className="bill-logo"
+            href="/"
+            onClick={(e) => {
+              if (leave === "none") {
+                e.preventDefault();
+                exit();
+              }
+            }}
+          >
+            Montoncito
+          </a>
+        )}
+        {leave === "inline" && (
+          <button className="leave" onClick={exit}>
+            Leave lobby
+          </button>
+        )}
       </div>
     </div>
   );
@@ -316,7 +362,35 @@ export function LobbyPrototype() {
     <>
       <HeaderIdentity>
         <HeaderNickname nickname={names[me]!} onEdit={() => setEditing(true)} />
+        {leave === "header" && (
+          <button
+            className="exit-icon"
+            title="Leave lobby"
+            aria-label="Leave lobby"
+            onClick={exit}
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            >
+              <path d="M10 3H3v18h7M9 12h13m-6-6 6 6-6 6" />
+            </svg>
+          </button>
+        )}
       </HeaderIdentity>
+      <ConfirmationModal
+        isOpen={confirming}
+        title="Leave lobby?"
+        message="You’ll give up your seat and return to Home."
+        confirmText="Leave"
+        onConfirm={() => router.push("/")}
+        onCancel={() => setConfirming(false)}
+      />
       {editing && (
         <NicknameModal
           nickname={names[me]!}
@@ -328,10 +402,45 @@ export function LobbyPrototype() {
           }}
         />
       )}
-      <div className={`wild-print study ${variant}`} data-joker={joker}>
+      <div
+        className={`wild-print study ${variant}`}
+        data-joker={joker}
+        data-top={top}
+      >
         <Layout {...{ heading, invite, players, settings, chat }} />
+        {leave === "below" && (
+          <button className="leave" onClick={exit}>
+            Leave lobby
+          </button>
+        )}
       </div>
       <PrototypeSwitcher current={variant} variants={variants}>
+        {comparing && (
+          <span className="composition">
+            <select
+              aria-label="Upper composition"
+              value={top}
+              onChange={(e) => change("top", e.target.value)}
+            >
+              <option value="original">Original</option>
+              <option value="ticket">Ticket</option>
+              <option value="compact">Compact</option>
+              <option value="brand">Brand</option>
+            </select>
+            <select
+              aria-label="Leave action"
+              value={leave}
+              onChange={(e) => change("leave", e.target.value)}
+            >
+              {top !== "ticket" && (
+                <option value="inline">Leave · Original</option>
+              )}
+              <option value="below">Leave · Below</option>
+              <option value="header">Leave · Header</option>
+              <option value="none">Leave · None</option>
+            </select>
+          </span>
+        )}
         <select
           aria-label="Joker placement"
           value={joker}
