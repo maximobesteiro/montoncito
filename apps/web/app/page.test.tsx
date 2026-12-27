@@ -441,16 +441,12 @@ it("preserves brand navigation and the Home create, join and rules actions", asy
   fireEvent.click(screen.getByRole("button", { name: /How to Play/ }));
   const rules = within(screen.getByRole("dialog", { name: "How to Play" }));
   expect(rules.getByRole("heading", { name: "Wild cards" })).toBeTruthy();
-  fireEvent.click(
-    rules.getAllByRole("button", {
-      name: "Close",
-    })[0]!,
-  );
+  fireEvent.click(rules.getByRole("button", { name: "Close" }));
   fireEvent.click(screen.getByRole("button", { name: /Join a Game/ }));
   fireEvent.change(screen.getByRole("textbox", { name: "Game ID" }), {
     target: { value: "invite" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+  fireEvent.click(screen.getByRole("button", { name: "Join" }));
   await waitFor(() =>
     expect(harness.push).toHaveBeenCalledWith("/room/invite"),
   );
@@ -478,7 +474,12 @@ it("keeps Join a Game open for blank IDs and failures, and clears the draft on c
   const input = dialog.getByRole<HTMLInputElement>("textbox", {
     name: "Game ID",
   });
-  const confirm = dialog.getByRole("button", { name: "Confirm" });
+  expect(
+    dialog
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label") ?? button.textContent),
+  ).toEqual(["Close dialog", "Cancel", "Join"]);
+  const confirm = dialog.getByRole("button", { name: "Join" });
   fireEvent.change(input, { target: { value: "   " } });
   fireEvent.click(confirm);
   expect(harness.push).not.toHaveBeenCalled();

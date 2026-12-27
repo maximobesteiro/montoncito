@@ -10,10 +10,14 @@ interface ModalProps {
   busy?: boolean;
   onCancel: () => void;
   onConfirm?: () => void;
+  confirmForm?: string;
+  confirmDisabled?: boolean;
   confirmText?: string;
   cancelText?: string;
   showCloseIcon?: boolean;
   showActions?: boolean;
+  variant?: "framed";
+  scrollLabel?: string;
 }
 
 export function Modal({
@@ -24,14 +28,19 @@ export function Modal({
   busy = false,
   onCancel,
   onConfirm,
+  confirmForm,
+  confirmDisabled = false,
   confirmText = "Confirm",
   cancelText = "Cancel",
   showCloseIcon = true,
   showActions = true,
+  variant,
+  scrollLabel,
 }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const backdropPress = useRef(false);
+  const framed = variant === "framed";
   useEffect(() => {
     const panel = dialog.current;
     if (!isOpen || !panel) return;
@@ -65,7 +74,11 @@ export function Modal({
       aria-labelledby={titleId}
       aria-modal="true"
       aria-busy={busy}
-      className="app-modal brutal-border bg-card text-text-primary brutal-shadow p-6 max-w-lg w-[calc(100%-2rem)] m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      className={
+        framed
+          ? "app-modal app-modal-framed"
+          : "app-modal brutal-border bg-card text-text-primary brutal-shadow p-6 max-w-lg w-[calc(100%-2rem)] m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      }
       onCancel={(event) => {
         event.preventDefault();
         dismiss();
@@ -108,38 +121,61 @@ export function Modal({
           type="button"
           onClick={dismiss}
           disabled={busy || !dismissible}
-          className="absolute top-4 right-4 brutal-border w-8 h-8 flex items-center justify-center bg-card hover:bg-surface font-bold text-l cursor-pointer"
-          aria-label="Close"
+          className={
+            framed
+              ? "dialog-action dialog-close"
+              : "absolute top-4 right-4 brutal-border w-8 h-8 flex items-center justify-center bg-card hover:bg-surface font-bold text-l cursor-pointer"
+          }
+          aria-label={framed ? "Close dialog" : "Close"}
         >
           ×
         </button>
       )}
 
       {/* Title */}
-      <h2 id={titleId} className="text-2xl font-bold mb-4 pr-10">
+      <h2
+        id={titleId}
+        className={framed ? "dialog-title" : "text-2xl font-bold mb-4 pr-10"}
+      >
         {title}
       </h2>
 
       {/* Content */}
-      <div className={showActions ? "mb-6" : undefined}>{children}</div>
+      <div
+        className={framed ? "dialog-body" : showActions ? "mb-6" : undefined}
+        role={scrollLabel ? "region" : undefined}
+        aria-label={scrollLabel}
+        tabIndex={scrollLabel ? 0 : undefined}
+      >
+        {children}
+      </div>
 
       {/* Buttons */}
       {showActions && (
-        <div className="flex gap-4 justify-end">
+        <div className={framed ? "dialog-actions" : "flex gap-4 justify-end"}>
           <button
             type="button"
             onClick={dismiss}
             disabled={busy || !dismissible}
-            className="brutal-button bg-btn-neutral text-text-on-dark hover:bg-btn-neutral-hover"
+            className={
+              framed
+                ? "dialog-action"
+                : "brutal-button bg-btn-neutral text-text-on-dark hover:bg-btn-neutral-hover"
+            }
           >
             {cancelText}
           </button>
-          {onConfirm && (
+          {(onConfirm || confirmForm) && (
             <button
-              type="button"
+              type={confirmForm ? "submit" : "button"}
+              form={confirmForm}
               onClick={onConfirm}
-              disabled={busy}
-              className="brutal-button bg-btn-primary text-text-on-dark hover:bg-btn-primary-hover"
+              disabled={busy || confirmDisabled}
+              className={
+                framed
+                  ? "dialog-action dialog-action-primary"
+                  : "brutal-button bg-btn-primary text-text-on-dark hover:bg-btn-primary-hover"
+              }
             >
               {confirmText}
             </button>
