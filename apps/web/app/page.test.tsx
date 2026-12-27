@@ -29,6 +29,7 @@ import { ApiHttpError } from "@/lib/api";
 let profile: GuestProfile;
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   profile = {
     clientId: "home-guest",
     displayName: "Nico",
@@ -423,18 +424,30 @@ it("shows the newest persisted confirmation when an older save arrives before it
 it("preserves brand navigation and the Home create, join and rules actions", async () => {
   mountHome();
   await screen.findByRole("button", { name: "Edit nickname: Nico" });
+  const main = within(screen.getByRole("main"));
+  expect(
+    main.getByRole("heading", { name: "Montoncito", level: 1 }),
+  ).toBeTruthy();
+  expect(main.getByText("Kings and Jokers are wild.")).toBeTruthy();
+  expect(main.queryByRole("img")).toBeNull();
+  expect(main.getAllByRole("button")).toEqual(
+    ["Casual Game", "Join a Game", "Create a Game", "How to Play"].map((name) =>
+      main.getByRole("button", { name }),
+    ),
+  );
   expect(
     screen.getByRole("link", { name: "Montoncito" }).getAttribute("href"),
   ).toBe("/");
   fireEvent.click(screen.getByRole("button", { name: /How to Play/ }));
-  expect(screen.getByRole("dialog", { name: "How to Play" })).toBeTruthy();
+  const rules = within(screen.getByRole("dialog", { name: "How to Play" }));
+  expect(rules.getByRole("heading", { name: "Wild cards" })).toBeTruthy();
   fireEvent.click(
-    within(screen.getByRole("dialog")).getAllByRole("button", {
+    rules.getAllByRole("button", {
       name: "Close",
     })[0]!,
   );
   fireEvent.click(screen.getByRole("button", { name: /Join a Game/ }));
-  fireEvent.change(screen.getByPlaceholderText("Enter game ID"), {
+  fireEvent.change(screen.getByRole("textbox", { name: "Game ID" }), {
     target: { value: "invite" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
@@ -454,4 +467,124 @@ it("preserves brand navigation and the Home create, join and rules actions", asy
   expect(creation?.[1].headers["x-profile-generation"]).toBe(
     profile.generation,
   );
+});
+
+it("keeps Join a Game open for blank IDs and failures, and clears the draft on cancel", async () => {
+  mountHome();
+  const join = await screen.findByRole("button", { name: "Join a Game" });
+  await screen.findByRole("button", { name: "Edit nickname: Nico" });
+  fireEvent.click(join);
+  const dialog = within(screen.getByRole("dialog", { name: "Join a Game" }));
+  const input = dialog.getByRole<HTMLInputElement>("textbox", {
+    name: "Game ID",
+  });
+  const confirm = dialog.getByRole("button", { name: "Confirm" });
+  fireEvent.change(input, { target: { value: "   " } });
+  fireEvent.click(confirm);
+  expect(harness.push).not.toHaveBeenCalled();
+
+  const pending = deferred<GuestProfile>();
+  harness.apiFetch.mockReturnValueOnce(pending.promise);
+  fireEvent.change(input, { target: { value: " invite " } });
+  fireEvent.click(confirm);
+  expect(
+    dialog.getByRole<HTMLButtonElement>("button", { name: "Joining..." })
+      .disabled,
+  ).toBe(true);
+  fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+  await act(async () => pending.reject(new Error("offline")));
+  expect(dialog.getByRole("alert").textContent).toContain("Please try again");
+  expect(input.value).toBe(" invite ");
+  fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(join);
+  expect(
+    screen.getByRole<HTMLInputElement>("textbox", { name: "Game ID" }).value,
+  ).toBe("");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("blocks another entry while Create a Game is pending, then allows a retry", async () => {
+  mountHome();
+  await screen.findByRole("button", { name: "Edit nickname: Nico" });
+  const pending = deferred<{ slug: string }>();
+  const createRoom = vi
+    .fn()
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValueOnce({ slug: "created" });
+  harness.apiFetch.mockImplementation(async (url) =>
+    url === "/rooms" ? createRoom() : profile,
+  );
+  const create = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Create a Game",
+  });
+  fireEvent.click(create);
+  expect(screen.getByRole("status").textContent).toBe("Creating a game…");
+  expect(create.disabled).toBe(true);
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Join a Game" })
+      .disabled,
+  ).toBe(true);
+  fireEvent.click(create);
+  await waitFor(() => expect(createRoom).toHaveBeenCalledTimes(1));
+  await act(async () => pending.reject(new Error("offline")));
+  expect(screen.getByRole("alert").textContent).toContain(
+    "Couldn't create a game",
+  );
+  fireEvent.click(create);
+  await waitFor(() =>
+    expect(harness.push).toHaveBeenCalledWith("/room/created"),
+  );
+});
+
+it("retries the same uncertain Casual Game attempt and finds a fresh game only on request", async () => {
+  mountHome();
+  await screen.findByRole("button", { name: "Edit nickname: Nico" });
+  const pending = deferred<never>();
+  const attempts = vi
+    .fn()
+    .mockReturnValueOnce(pending.promise)
+    .mockRejectedValueOnce(
+      new ApiHttpError(409, "unavailable", "CASUAL_DESTINATION_UNAVAILABLE"),
+    )
+    .mockResolvedValueOnce({
+      id: "room-id",
+      slug: "fresh",
+      status: "open",
+      profile,
+    });
+  harness.apiFetch.mockImplementation(async (url, options) =>
+    url === "/rooms/casual"
+      ? attempts(JSON.parse(options.body).operationId)
+      : profile,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Casual Game" }));
+  const finding = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Finding a game...",
+  });
+  expect(finding.disabled).toBe(true);
+  fireEvent.click(finding);
+  await waitFor(() => expect(attempts).toHaveBeenCalledTimes(1));
+  await act(async () => pending.reject(new Error("lost response")));
+  expect(screen.getByRole("alert").textContent).toContain(
+    "check the same attempt",
+  );
+
+  const casual = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Casual Game",
+  });
+  fireEvent.click(casual);
+  const fresh = await screen.findByRole("button", {
+    name: "Find another game",
+  });
+  expect(attempts).toHaveBeenCalledTimes(2);
+  expect(attempts.mock.calls[1]![0]).toBe(attempts.mock.calls[0]![0]);
+  expect(casual.disabled).toBe(true);
+  expect(screen.getByRole("alert").textContent).toContain(
+    "no longer available",
+  );
+  expect(harness.push).not.toHaveBeenCalled();
+  fireEvent.click(fresh);
+  await waitFor(() => expect(harness.push).toHaveBeenCalledWith("/room/fresh"));
+  expect(attempts.mock.calls[2]![0]).not.toBe(attempts.mock.calls[0]![0]);
 });

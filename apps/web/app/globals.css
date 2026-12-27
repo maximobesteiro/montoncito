@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./wild-print.css";
 
 .chat-container {
   position: static;

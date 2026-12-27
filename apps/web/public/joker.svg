@@ -1,0 +1,52 @@
+<svg viewBox="0 0 450 430" xmlns="http://www.w3.org/2000/svg" color="#22131b" role="img" aria-labelledby="joker-title">
+  <title id="joker-title">Montoncito’s winking Joker</title>
+  <defs>
+    <pattern
+      id="joker-screen"
+      width="6"
+      height="6"
+      patternUnits="userSpaceOnUse"
+      patternTransform="rotate(30)"
+    >
+      <circle cx="3" cy="3" r="1.7" fill="currentColor" />
+    </pattern>
+  </defs>
+  <path
+    fill="url(#joker-screen)"
+    d="M12 167 130 147 115 38 205 114 282 4 291 136 448 92 370 207 448 282 347 290 401 412 260 366 188 429 155 350 13 401 70 282 0 252 88 226Z"
+  />
+  <g
+    transform="rotate(-12 224 220)"
+    stroke="currentColor"
+    stroke-width="8"
+    stroke-linejoin="round"
+    fill="#fff3cc"
+  >
+    <path d="M132 294 54 321 150 351 129 403 224 363 309 408 300 351 398 327 312 289Z" />
+    <path
+      fill="currentColor"
+      d="M131 294 153 353 225 321 300 353 319 284Z"
+    />
+    <circle cx="224" cy="222" r="124" />
+    <path
+      fill="#ff4727"
+      d="M100 211Q98 90 43 112 121 18 179 115 201 37 301 41 245 81 267 137 373 38 400 171 345 118 347 231L301 176 270 207 219 147 160 193 141 163Z"
+    />
+    <path
+      fill="currentColor"
+      d="M179 115 218 146 267 137Q245 81 301 41 201 37 179 115Z"
+    />
+    <circle cx="42" cy="117" r="17" />
+    <circle cx="305" cy="40" r="17" />
+    <circle cx="402" cy="174" r="17" />
+    <path fill="currentColor" d="m174 197 14 23-14 21-14-21Z" />
+    <path fill="none" stroke-linecap="round" d="M247 226q18-28 39 1" />
+    <circle cx="219" cy="244" r="16" fill="#ff4727" />
+    <path d="M148 249Q208 285 301 247 232 376 148 249Z" />
+    <path
+      fill="none"
+      stroke-width="5"
+      d="m184 266 10 29m18-30 3 39m25-41-6 39m31-45-11 38"
+    />
+  </g>
+</svg>

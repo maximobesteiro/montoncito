@@ -17,11 +17,20 @@
 
 ## 🧩 High-Level UI Structure
 
-### 1. **Landing / Lobby**
-- Entry point to the platform.
-- Shows list of **public lobbies**, current games, and “create new game” action.
-- Minimal authentication barrier: players can start as guest or named account.
-- REST-driven data (no live updates required beyond refresh interval).
+### 1. **Home and pre-game Lobby**
+#### Home (`/`): approved Wild Print design
+
+Home is the Guest's entry point. The pre-game Lobby begins after entry. The [chosen study](https://github.com/maximobesteiro/montoncito/tree/f9d5a73875497ab505305b9e5b23d4eb3b8fd921) is Wild Print with the original **Bubblegum** palette and **Coiny** title. To compare with the archived study, run `pnpm dev` on `prototype/home-identity` and open `/?variant=joker&palette=pink&font=coiny`.
+
+- Use pink paper `#ffadca` across Home, including its shared header and footer. Use ink `#22131b` for text and outlines, vermilion `#ff4727` for the offset title shadow and ticket ends, and cream `#fff3cc` for tickets.
+- Place the [winking Joker](../apps/web/public/joker.svg) with its angled halftone burst on the left. On the right, tilt the title and ticket menu together by −4°. Stack the smaller Joker above the title on narrow screens. Keep the artwork clear of text and controls.
+- Set the single **Montoncito** heading in locally bundled Coiny Regular. Keep interface text in the existing sans serif. Follow the title with “Kings and Jokers are wild.” Treat the Joker as decorative beside the heading. When used alone as a brand link, give the link an accessible name.
+- Give **Casual Game**, **Join a Game** and **Create a Game** equal visual weight in that order. Use full-width ticket buttons with a shared outline, flat shadow and dashed perforations. Decorative symbols stay out of accessible names. Keep **How to Play** underlined below.
+- Preserve the real entry flows, pending states, retries, errors, dialogs, keyboard focus and compact header controls. Keep the fixed palette local to Home. Retain the theme preference and existing behavior on other screens, including the pre-game Lobby and Game room.
+- The [palette archive](./wild-print-palettes.md) records future options. Prototype pickers, variant navigation and preview actions stay on the prototype branch.
+
+#### Guest entry and Nickname
+
 - The homepage shows the confirmed Nickname in the shared header, not in a separate `Playing as` card above the game menu. New guests receive a short invented nickname and can enter without completing a naming form. This header change leaves the homepage menu hierarchy unchanged.
 - The reusable nickname editor opens in an accessible modal titled `Edit nickname`, prefills the confirmed name, and offers Shuffle, Save, and Cancel. Shuffle changes only the draft. Enter saves; Escape, Cancel, and backdrop dismissal discard the draft when idle. Saving prevents dismissal and duplicate submissions. Closing returns focus to the opening control when it remains available. A failed save keeps the draft and confirmed name, with an adjacent error; controls show Saving. The labeled input explains the 32-character limit and supports desktop, touch, and keyboard use.
 - Generated and custom confirmed nicknames persist in this browser for the same Guest identity. Entry through an invite initializes the same profile before joining. Successful saves display the server's trimmed canonical nickname.

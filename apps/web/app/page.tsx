@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MenuButton } from "../components/MenuButton";
 import { Modal } from "../components/Modal";
 import { HowToPlayModal } from "../components/HowToPlayModal";
 import { apiFetch, getOrCreateClientId } from "@/lib/api";
@@ -17,6 +16,32 @@ import {
   startFreshCasualEntry,
   CasualDestinationUnavailableError,
 } from "@/lib/casual-entry";
+
+function HomeTicket({
+  label,
+  symbol,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  symbol: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="home-ticket"
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <span className="home-ticket-label">{label}</span>
+      <span className="home-ticket-stub" aria-hidden="true">
+        {symbol}
+      </span>
+    </button>
+  );
+}
 
 export default function Home() {
   const router = useRouter();
@@ -99,59 +124,88 @@ export default function Home() {
     }
   };
 
+  const creating = entering && !finding && !isJoinModalOpen;
   return (
-    <div className="flex-1 flex flex-col items-center justify-center bg-background p-4 sm:p-8 font-sans">
+    <div className="wild-print">
       <GuestHeaderIdentity />
-      <main className="w-full max-w-md flex flex-col gap-4">
-        {error && <p role="alert">{error}</p>}
-        <MenuButton
-          title={finding ? "Finding a game..." : "Casual Game"}
-          disabled={entering || casualUnavailable}
-          subtitle="Join any game awaiting players"
-          onClick={() => void handleCasualGame()}
+      <div className="wild-print-poster">
+        {/* The standalone SVG is already sized for the poster. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          className="wild-print-joker"
+          src="/joker.svg"
+          alt=""
+          width={450}
+          height={430}
         />
-        {casualUnavailable && (
-          <button
-            type="button"
-            className="brutal-button px-3 py-2"
-            disabled={entering}
-            onClick={() => {
-              try {
-                startFreshCasualEntry();
-                setCasualUnavailable(false);
-                void handleCasualGame();
-              } catch {
-                setError("Couldn't start a fresh attempt. Please try again.");
-              }
-            }}
+        <div>
+          <div className="wild-print-bill">
+            <h1>Montoncito</h1>
+            <p>Kings and Jokers are wild.</p>
+            <div className="home-ticket-menu">
+              <HomeTicket
+                label={finding ? "Finding a game..." : "Casual Game"}
+                symbol="✸"
+                disabled={entering || casualUnavailable}
+                onClick={() => void handleCasualGame()}
+              />
+              <HomeTicket
+                label="Join a Game"
+                symbol="✦"
+                disabled={entering}
+                onClick={() => {
+                  setJoinError(null);
+                  setIsJoinModalOpen(true);
+                }}
+              />
+              <HomeTicket
+                label="Create a Game"
+                symbol="✿"
+                disabled={entering}
+                onClick={() => void handleCreateGame()}
+              />
+            </div>
+            <button
+              type="button"
+              className="wild-print-rules"
+              onClick={() => setIsHowToPlayOpen(true)}
+            >
+              How to Play
+            </button>
+          </div>
+          <p
+            role="status"
+            className={creating ? "wild-print-feedback" : "sr-only"}
           >
-            Find another game
-          </button>
-        )}
-
-        <MenuButton
-          title="Join a Game"
-          disabled={entering}
-          subtitle="Provide a game ID to join a specific game"
-          onClick={() => {
-            setJoinError(null);
-            setIsJoinModalOpen(true);
-          }}
-        />
-
-        <MenuButton
-          title="Create a Game"
-          disabled={entering}
-          subtitle="Start your own public or private game"
-          onClick={() => void handleCreateGame()}
-        />
-
-        <MenuButton
-          title="How to Play"
-          subtitle="Learn the rules and mechanics"
-          onClick={() => setIsHowToPlayOpen(true)}
-        />
-      </main>
+            {finding ? "Finding a game…" : creating ? "Creating a game…" : ""}
+          </p>
+          {(error || casualUnavailable) && (
+            <div className="wild-print-feedback">
+              {error && <p role="alert">{error}</p>}
+              {casualUnavailable && (
+                <button
+                  type="button"
+                  className="brutal-button mt-3 bg-card"
+                  disabled={entering}
+                  onClick={() => {
+                    try {
+                      startFreshCasualEntry();
+                      setCasualUnavailable(false);
+                      void handleCasualGame();
+                    } catch {
+                      setError(
+                        "Couldn't start a fresh attempt. Please try again.",
+                      );
+                    }
+                  }}
+                >
+                  Find another game
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
 
       <HowToPlayModal
         isOpen={isHowToPlayOpen}
@@ -172,6 +226,7 @@ export default function Home() {
       >
         <input
           type="text"
+          aria-label="Game ID"
           value={gameId}
           disabled={entering}
           onChange={(e) => setGameId(e.target.value)}
