@@ -17,6 +17,7 @@ export function HowToPlayModal({
     <Modal
       isOpen={isOpen}
       variant="framed"
+      panelClassName="app-modal-how-to-play"
       title={title}
       onCancel={onClose}
       cancelText="Close"

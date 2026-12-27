@@ -18,6 +18,7 @@ interface ModalProps {
   showActions?: boolean;
   variant?: "framed";
   scrollLabel?: string;
+  panelClassName?: string;
 }
 
 const modalStyles = {
@@ -63,6 +64,7 @@ export function Modal({
   showActions = true,
   variant,
   scrollLabel,
+  panelClassName,
 }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -101,7 +103,7 @@ export function Modal({
       aria-labelledby={titleId}
       aria-modal="true"
       aria-busy={busy}
-      className={styles.panel}
+      className={[styles.panel, panelClassName].filter(Boolean).join(" ")}
       onCancel={(event) => {
         event.preventDefault();
         dismiss();

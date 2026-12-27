@@ -408,6 +408,12 @@ body {
   overflow: hidden;
 }
 
+@media (min-width: 48rem) {
+  .app-modal-how-to-play:modal {
+    width: min(52rem, calc(100% - 3rem));
+  }
+}
+
 .dialog-title {
   display: flex;
   flex-shrink: 0;
