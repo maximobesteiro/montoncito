@@ -76,6 +76,15 @@ async function mountHome(page: Page) {
       body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div>',
     }),
   );
+  await page.route("https://home.test/joker.svg", (route) =>
+    route.fulfill({ path: "public/joker.svg", contentType: "image/svg+xml" }),
+  );
+  await page.route("https://home.test/fonts/coiny.woff2", (route) =>
+    route.fulfill({
+      path: "public/fonts/coiny.woff2",
+      contentType: "font/woff2",
+    }),
+  );
   await page.route("https://home.test/profile", (route) =>
     route.fulfill({
       json: {
@@ -137,6 +146,93 @@ it("contains modal focus, blocks background interaction and restores the opener 
     ).toBe(true);
     await opener.click();
     expect(await input.inputValue()).toBe(nickname);
+  } finally {
+    await page.close();
+  }
+});
+
+it("keeps the perforated ticket end interactive and restores focus after dismissing rules by keyboard", async () => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 640 } });
+  page.setDefaultTimeout(3000);
+  try {
+    await mountHome(page);
+    const join = page.getByRole("button", { name: "Join a Game", exact: true });
+    const ticket = (await join.boundingBox())!;
+    await page.mouse.click(
+      ticket.x + ticket.width * 0.9,
+      ticket.y + ticket.height / 2,
+    );
+    const joinDialog = page.getByRole("dialog", { name: "Join a Game" });
+    expect(
+      await joinDialog
+        .getByRole("textbox", { name: "Game ID" })
+        .evaluate((element) => element === document.activeElement),
+    ).toBe(true);
+    await page.keyboard.press("Escape");
+    expect(await joinDialog.count()).toBe(0);
+    expect(
+      await join.evaluate((element) => element === document.activeElement),
+    ).toBe(true);
+
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    const rules = page.getByRole("button", {
+      name: "How to Play",
+      exact: true,
+    });
+    expect(
+      await rules.evaluate(
+        (element) =>
+          element.matches(":focus-visible") &&
+          getComputedStyle(element).outlineStyle === "solid",
+      ),
+    ).toBe(true);
+    await page.keyboard.press("Enter");
+    const rulesDialog = page.getByRole("dialog", { name: "How to Play" });
+    await rulesDialog.getByRole("heading", { name: "Objective" }).waitFor();
+    await page.keyboard.press("Escape");
+    expect(await rulesDialog.count()).toBe(0);
+    expect(
+      await rules.evaluate((element) => element === document.activeElement),
+    ).toBe(true);
+  } finally {
+    await page.close();
+  }
+});
+
+it("paints only Home pink and keeps the selected theme when navigating away and back", async () => {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+  });
+  page.setDefaultTimeout(3000);
+  try {
+    await mountHome(page);
+    const theme = page.getByRole("button", { name: "Toggle theme" });
+    const header = page.getByRole("banner");
+    const footer = page.getByRole("contentinfo");
+    const backgrounds = () =>
+      Promise.all(
+        [header, footer].map((landmark) =>
+          landmark.evaluate(
+            (element) => getComputedStyle(element).backgroundColor,
+          ),
+        ),
+      );
+    const pink = "rgb(255, 173, 202)";
+    expect(await backgrounds()).toEqual([pink, pink]);
+    await theme.click();
+    await page.getByRole("option", { name: "Dark" }).click();
+    expect(await backgrounds()).toEqual([pink, pink]);
+    await page.evaluate(() => window.homeNavigate("/other"));
+    await page.getByText("Another page").waitFor();
+    expect(await backgrounds()).toEqual(["rgb(10, 10, 10)", "rgb(10, 10, 10)"]);
+    await page.evaluate(() => window.homeNavigate("/"));
+    await page.getByRole("heading", { name: "Montoncito" }).waitFor();
+    expect(await backgrounds()).toEqual([pink, pink]);
+    await theme.click();
+    expect(
+      await page.getByRole("option", { name: "Dark", selected: true }).count(),
+    ).toBe(1);
   } finally {
     await page.close();
   }

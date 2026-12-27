@@ -1,0 +1,189 @@
+@font-face {
+  font-family: Coiny;
+  src: url("/fonts/coiny.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+/* The Home poster also opts the shared chrome into this palette. */
+.app-shell:has(.wild-print) {
+  --paper: #ffadca;
+  --ink: #22131b;
+  --vermilion: #ff4727;
+  --cream: #fff3cc;
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-text-primary: var(--ink);
+  --color-text-muted: var(--ink);
+  --color-brutal-border: var(--ink);
+  --color-brutal-shadow: var(--ink);
+  --color-card: var(--cream);
+  --color-surface: color-mix(in srgb, var(--ink) 8%, var(--cream));
+  --color-highlight-bg: var(--paper);
+  --color-warning-bg: var(--paper);
+  --color-brutal-primary: var(--ink);
+  --color-btn-primary: var(--ink);
+  --color-btn-primary-hover: #48313d;
+  --color-btn-neutral: #48313d;
+  --color-btn-neutral-hover: var(--ink);
+  --color-text-on-dark: var(--cream);
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+}
+
+.app-shell:has(.wild-print) > :is(header, footer) {
+  border-width: 0;
+}
+
+.app-shell:has(.wild-print) > header {
+  --color-card: var(--paper);
+}
+
+.app-shell:has(.wild-print) > footer a {
+  text-decoration: underline;
+}
+
+.app-shell:has(.wild-print) :focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.wild-print {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  padding: clamp(1.75rem, 5vw, 4rem) 1rem;
+  font-family: var(--font-geist-sans), sans-serif;
+}
+
+.wild-print-poster {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: clamp(1rem, 3vw, 2rem);
+  width: min(100%, 70rem);
+  margin-inline: auto;
+  container-type: inline-size;
+}
+
+.wild-print-joker {
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+.wild-print-bill {
+  text-align: center;
+  transform: rotate(-4deg);
+}
+
+.wild-print-bill h1 {
+  font:
+    400 8.4cqi/1.12 Coiny,
+    sans-serif;
+  letter-spacing: -0.035em;
+  text-shadow: 0.025em 0.03em var(--vermilion);
+}
+
+.wild-print-bill > p {
+  margin: 0.35rem 0 1.65rem;
+  font-weight: 750;
+}
+
+.home-ticket-menu {
+  display: grid;
+  width: 80%;
+  margin-inline: auto;
+}
+
+.home-ticket + .home-ticket {
+  margin-top: -2px;
+}
+
+.home-ticket {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18%;
+  align-items: stretch;
+  min-height: max(44px, 2.3em);
+  border: 2px solid var(--ink);
+  background: var(--cream);
+  box-shadow: 5px 5px var(--ink);
+  font-size: clamp(1.05rem, 2.4cqi, 1.75rem);
+  font-weight: 850;
+  letter-spacing: -0.045em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-ticket-label {
+  align-self: center;
+  padding: 0.3em 0.8em;
+}
+
+.home-ticket-stub {
+  display: grid;
+  place-items: center;
+  background: var(--vermilion);
+  color: var(--ink);
+  border-left: 2px dashed var(--ink);
+}
+
+.home-ticket:enabled:is(:hover, :focus-visible) {
+  z-index: 1;
+  translate: 4% 0;
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.home-ticket:disabled {
+  cursor: default;
+  background: var(--color-surface);
+}
+
+.home-ticket:disabled .home-ticket-stub {
+  background: color-mix(in srgb, var(--vermilion) 40%, var(--paper));
+}
+
+.wild-print-rules {
+  min-height: 44px;
+  margin-top: 0.75rem;
+  padding-inline: 0.5rem;
+  font-weight: 650;
+  text-underline-offset: 0.26em;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.wild-print-feedback {
+  margin: 1.5rem auto 0;
+  width: 80%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .wild-print-poster {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 24rem;
+  }
+
+  .wild-print-joker {
+    width: 57%;
+    margin-inline: auto;
+  }
+
+  .wild-print-bill h1 {
+    font-size: 15.96cqi;
+  }
+
+  .wild-print-bill > p {
+    margin: 0.2rem 0 1rem;
+  }
+
+  .home-ticket-menu,
+  .wild-print-feedback {
+    width: 90%;
+  }
+}
