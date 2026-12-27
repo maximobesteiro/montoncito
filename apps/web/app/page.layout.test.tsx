@@ -254,69 +254,74 @@ it("keeps the perforated ticket end interactive and restores focus after dismiss
   }
 });
 
-it("uses B · Ink for all three Home dialogs even with Dark selected", async () => {
-  const page = await browser.newPage({
-    viewport: { width: 320, height: 640 },
-    colorScheme: "dark",
-  });
-  page.setDefaultTimeout(3000);
-  try {
-    await mountHome(page);
-    const ink = "rgb(34, 19, 27)";
-    const cream = "rgb(255, 243, 204)";
-    for (const [title, opener, primary] of [
-      ["Join a Game", "Join a Game", "Join"],
-      ["How to Play", "How to Play", undefined],
-      ["Edit nickname", `Edit nickname: ${nickname}`, "Save"],
-    ] as const) {
-      await page.getByRole("button", { name: opener, exact: true }).click();
-      await page.mouse.move(2, 2);
-      const dialog = page.getByRole("dialog", { name: title });
-      expect(
-        await dialog.evaluate((element) => {
-          const style = getComputedStyle(element);
-          return [
-            style.backgroundColor,
-            style.color,
-            style.borderTopColor,
-            style.borderRadius,
-            style.boxShadow,
-          ];
-        }),
-      ).toEqual([cream, ink, ink, "0px", `${ink} 8px 8px 0px 0px`]);
-      const secondary = dialog.getByRole("button", {
-        name: primary ? "Cancel" : "Close",
-        exact: true,
-      });
-      const colors = (element: Element) => {
-        const style = getComputedStyle(element);
-        return [style.backgroundColor, style.color];
-      };
-      expect(await secondary.evaluate(colors)).toEqual([cream, ink]);
-      const secondaryBox = (await secondary.boundingBox())!;
-      if (primary) {
-        const action = dialog.getByRole("button", {
-          name: primary,
+it.each(["light", "dark"] as const)(
+  "uses Bubblegum for all three Home dialogs in %s mode",
+  async (colorScheme) => {
+    const page = await browser.newPage({
+      viewport: { width: 320, height: 640 },
+      colorScheme,
+    });
+    page.setDefaultTimeout(3000);
+    try {
+      await mountHome(page);
+      const dark = colorScheme === "dark";
+      const ink = dark ? "rgb(255, 243, 204)" : "rgb(34, 19, 27)";
+      const surface = dark ? "rgb(72, 36, 59)" : "rgb(255, 243, 204)";
+      const outline = dark ? "rgb(255, 173, 202)" : ink;
+      for (const [title, opener, primary] of [
+        ["Join a Game", "Join a Game", "Join"],
+        ["How to Play", "How to Play", undefined],
+        ["Edit nickname", `Edit nickname: ${nickname}`, "Save"],
+      ] as const) {
+        await page.getByRole("button", { name: opener, exact: true }).click();
+        await page.mouse.move(2, 2);
+        const dialog = page.getByRole("dialog", { name: title });
+        expect(
+          await dialog.evaluate((element) => {
+            const style = getComputedStyle(element);
+            return [
+              style.backgroundColor,
+              style.color,
+              style.borderTopColor,
+              style.borderRadius,
+              style.boxShadow,
+            ];
+          }),
+        ).toEqual([surface, ink, outline, "0px", `${outline} 8px 8px 0px 0px`]);
+        const secondary = dialog.getByRole("button", {
+          name: primary ? "Cancel" : "Close",
           exact: true,
         });
-        expect(await action.evaluate(colors)).toEqual([ink, cream]);
-        const actionBox = (await action.boundingBox())!;
-        expect(secondaryBox.x + secondaryBox.width).toBeLessThan(actionBox.x);
-        expect(secondaryBox.y).toBe(actionBox.y);
-      } else {
-        const icon = (await dialog
-          .getByRole("button", { name: "Close dialog" })
-          .boundingBox())!;
-        expect(secondaryBox.x + secondaryBox.width).toBe(icon.x + icon.width);
+        const colors = (element: Element) => {
+          const style = getComputedStyle(element);
+          return [style.backgroundColor, style.color];
+        };
+        expect(await secondary.evaluate(colors)).toEqual([surface, ink]);
+        const secondaryBox = (await secondary.boundingBox())!;
+        if (primary) {
+          const action = dialog.getByRole("button", {
+            name: primary,
+            exact: true,
+          });
+          expect(await action.evaluate(colors)).toEqual([outline, surface]);
+          const actionBox = (await action.boundingBox())!;
+          expect(secondaryBox.x + secondaryBox.width).toBeLessThan(actionBox.x);
+          expect(secondaryBox.y).toBe(actionBox.y);
+        } else {
+          const icon = (await dialog
+            .getByRole("button", { name: "Close dialog" })
+            .boundingBox())!;
+          expect(secondaryBox.x + secondaryBox.width).toBe(icon.x + icon.width);
+        }
+        await secondary.click();
       }
-      await secondary.click();
+    } finally {
+      await page.close();
     }
-  } finally {
-    await page.close();
-  }
-});
+  },
+);
 
-it("paints only Home pink and keeps the selected theme when navigating away and back", async () => {
+it("keeps Bubblegum local to Home and follows the selected display mode across navigation", async () => {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 },
   });
@@ -335,58 +340,87 @@ it("paints only Home pink and keeps the selected theme when navigating away and 
         ),
       );
     const pink = "rgb(255, 173, 202)";
+    const plum = "rgb(38, 20, 35)";
+    const brand = header.getByRole("link", { name: "Montoncito" });
+    expect(await brand.isVisible()).toBe(false);
     expect(await backgrounds()).toEqual([pink, pink]);
     await theme.click();
     await page.getByRole("option", { name: "Dark" }).click();
-    expect(await backgrounds()).toEqual([pink, pink]);
+    expect(await backgrounds()).toEqual([plum, plum]);
+    expect(
+      await footer
+        .getByRole("link")
+        .evaluate((el) => getComputedStyle(el).color),
+    ).toBe("rgb(255, 243, 204)");
+    expect(
+      await page
+        .getByRole("heading", { name: "Montoncito" })
+        .evaluate((el) => getComputedStyle(el).color),
+    ).toBe(pink);
+    const ticket = page.getByRole("button", { name: "Join a Game" });
+    expect(
+      await ticket.evaluate((el) => getComputedStyle(el).backgroundColor),
+    ).toBe("rgb(72, 36, 59)");
     await page.evaluate(() => window.homeNavigate("/other"));
     await page.getByText("Another page").waitFor();
+    expect(await brand.isVisible()).toBe(true);
+    expect(await brand.getAttribute("href")).toBe("/");
     expect(await backgrounds()).toEqual(["rgb(10, 10, 10)", "rgb(10, 10, 10)"]);
     await page.evaluate(() => window.homeNavigate("/"));
     await page.getByRole("heading", { name: "Montoncito" }).waitFor();
-    expect(await backgrounds()).toEqual([pink, pink]);
+    expect(await brand.isVisible()).toBe(false);
+    expect(await backgrounds()).toEqual([plum, plum]);
     await theme.click();
     expect(
       await page.getByRole("option", { name: "Dark", selected: true }).count(),
     ).toBe(1);
+    await page.getByRole("option", { name: "Light" }).click();
+    expect(await backgrounds()).toEqual([pink, pink]);
+    await page.emulateMedia({ colorScheme: "dark" });
+    expect(await backgrounds()).toEqual([pink, pink]);
+    await theme.click();
+    await page.getByRole("option", { name: "System" }).click();
+    expect(await backgrounds()).toEqual([plum, plum]);
   } finally {
     await page.close();
   }
 });
 
 it.each([320, 360, 390, 768])(
-  "keeps maximum-length identity, edit and theme controls in one bounded header row at %ipx",
+  "places the nickname and mode at opposite ends of the Home header at %ipx",
   async (width) => {
     const page = await browser.newPage({ viewport: { width, height: 800 } });
     page.setDefaultTimeout(3000);
     try {
       await mountHome(page);
       const header = page.getByRole("banner");
-      const brand = header.getByRole("link", { name: "Montoncito" });
       const edit = header.getByRole("button", {
         name: `Edit nickname: ${nickname}`,
       });
       const theme = header.getByRole("button", { name: "Toggle theme" });
       const boxes = await Promise.all([
-        brand.boundingBox(),
         edit.boundingBox(),
         theme.boundingBox(),
       ]);
-      const [b, e, t] = boxes.map((box) => {
+      const [e, t] = boxes.map((box) => {
         expect(box).not.toBeNull();
         return box!;
       });
-      expect(b!.x + b!.width).toBeLessThanOrEqual(e!.x);
+      expect(e!.x).toBeGreaterThanOrEqual(0);
+      expect(e!.x).toBeLessThanOrEqual(16);
+      expect(width - t!.x - t!.width).toBe(e!.x);
       expect(e!.x + e!.width).toBeLessThanOrEqual(t!.x);
-      expect(
-        Math.abs(b!.y + b!.height / 2 - e!.y - e!.height / 2),
-      ).toBeLessThan(2);
       expect(
         Math.abs(e!.y + e!.height / 2 - t!.y - t!.height / 2),
       ).toBeLessThan(2);
       expect(t!.x + t!.width).toBeLessThanOrEqual(width);
-      expect(e!.width).toBeGreaterThan(30);
-      expect(t!.width).toBeGreaterThanOrEqual(40);
+      expect(e!.width).toBeGreaterThanOrEqual(44);
+      expect(e!.height).toBe(44);
+      expect(t!.width).toBe(44);
+      expect(t!.height).toBe(44);
+      expect(await theme.textContent()).toBe("");
+      expect(await theme.locator("svg").isVisible()).toBe(true);
+      expect(await edit.locator("svg").isVisible()).toBe(true);
       expect(await edit.getAttribute("title")).toBe(nickname);
       if (width < 640)
         expect(

@@ -2,21 +2,20 @@
 
 import { useState, useRef, useEffect } from "react";
 import { useTheme } from "../ThemeProvider";
+import { headerButton, HeaderIcon } from "./HeaderControl";
 
 type Theme = "light" | "dark" | "system";
 
-const themeOptions: { value: Theme; label: string; icon: string }[] = [
-  { value: "light", label: "Light", icon: "☀️" },
-  { value: "dark", label: "Dark", icon: "🌙" },
-  { value: "system", label: "System", icon: "💻" },
-];
+const modes: Record<Theme, string> = {
+  light: "Light",
+  dark: "Dark",
+  system: "System",
+};
 
 export function ThemeToggle() {
   const { theme, setTheme, mounted } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-
-  const currentOption = themeOptions.find((opt) => opt.value === theme);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -60,39 +59,38 @@ export function ThemeToggle() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex cursor-pointer items-center gap-2 px-3 py-2 bg-card brutal-border brutal-shadow-sm font-bold text-sm transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-brutal-hover active:translate-x-0.5 active:translate-y-0.5 active:shadow-brutal-active"
+        className={`${headerButton} w-11 aria-expanded:bg-current/10`}
+        title={`Display mode: ${modes[theme]}`}
         aria-label="Toggle theme"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
       >
-        <span aria-hidden="true">{currentOption?.icon}</span>
-        <span className="hidden sm:inline">{currentOption?.label}</span>
+        <HeaderIcon name={theme} />
       </button>
 
       {isOpen && (
         <ul
           role="listbox"
-          aria-label="Theme options"
-          className="absolute right-0 top-full mt-2 z-50 min-w-[140px] bg-card brutal-border brutal-shadow-sm"
+          aria-label="Display mode"
+          className="absolute right-0 top-full z-50 mt-1 rounded border border-current bg-card p-1"
         >
-          {themeOptions.map((option) => (
-            <li key={option.value}>
+          {(Object.keys(modes) as Theme[]).map((mode) => (
+            <li key={mode}>
               <button
                 type="button"
                 role="option"
-                aria-selected={theme === option.value}
+                aria-selected={theme === mode}
                 onClick={() => {
-                  setTheme(option.value);
+                  setTheme(mode);
                   setIsOpen(false);
                 }}
-                className={`w-full flex cursor-pointer items-center gap-2 px-4 py-2 text-left font-medium text-sm transition-colors hover:bg-surface ${
-                  theme === option.value
-                    ? "bg-highlight-bg text-foreground"
-                    : "text-text-muted"
-                }`}
+                className="flex h-10 w-full cursor-pointer items-center gap-2 rounded px-2 text-sm font-normal hover:bg-current/10 focus-visible:outline-2"
               >
-                <span aria-hidden="true">{option.icon}</span>
-                <span>{option.label}</span>
+                <HeaderIcon name={mode} />
+                <span className="flex-1 text-left">{modes[mode]}</span>
+                <span className="w-5">
+                  {theme === mode && <HeaderIcon name="check" />}
+                </span>
               </button>
             </li>
           ))}

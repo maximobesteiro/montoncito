@@ -421,7 +421,7 @@ it("shows the newest persisted confirmation when an older save arrives before it
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("preserves brand navigation and the Home create, join and rules actions", async () => {
+it("preserves the Home title and create, join and rules actions", async () => {
   mountHome();
   await screen.findByRole("button", { name: "Edit nickname: Nico" });
   const main = within(screen.getByRole("main"));
@@ -435,9 +435,6 @@ it("preserves brand navigation and the Home create, join and rules actions", asy
       main.getByRole("button", { name }),
     ),
   );
-  expect(
-    screen.getByRole("link", { name: "Montoncito" }).getAttribute("href"),
-  ).toBe("/");
   fireEvent.click(screen.getByRole("button", { name: /How to Play/ }));
   const rules = within(screen.getByRole("dialog", { name: "How to Play" }));
   expect(rules.getByRole("heading", { name: "Wild cards" })).toBeTruthy();

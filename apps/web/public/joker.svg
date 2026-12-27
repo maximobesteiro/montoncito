@@ -1,5 +1,10 @@
 <svg viewBox="0 0 450 430" xmlns="http://www.w3.org/2000/svg" color="#22131b" role="img" aria-labelledby="joker-title">
   <title id="joker-title">Montoncito’s winking Joker</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      #joker-screen circle, #joker-hat-center { fill: #ffadca; }
+    }
+  </style>
   <defs>
     <pattern
       id="joker-screen"
@@ -27,14 +32,15 @@
       fill="currentColor"
       d="M131 294 153 353 225 321 300 353 319 284Z"
     />
-    <circle cx="224" cy="222" r="124" />
+    <path d="M123.04 150 A124 124 0 1 0 324.96 150Z" />
     <path
       fill="#ff4727"
-      d="M100 211Q98 90 43 112 121 18 179 115 201 37 301 41 245 81 267 137 373 38 400 171 345 118 347 231L301 176 270 207 219 147 160 193 141 163Z"
+      d="M100 211Q98 90 43 112 121 18 179 115 201 37 301 41 259 81 286 116 375 49 400 171 345 118 347 231L301 176 270 207 219 147 160 193 141 163Z"
     />
     <path
+      id="joker-hat-center"
       fill="currentColor"
-      d="M179 115 218 146 267 137Q245 81 301 41 201 37 179 115Z"
+      d="M179 115 218 146 286 116Q259 81 301 41 201 37 179 115Z"
     />
     <circle cx="42" cy="117" r="17" />
     <circle cx="305" cy="40" r="17" />
@@ -46,7 +52,7 @@
     <path
       fill="none"
       stroke-width="5"
-      d="m184 266 10 29m18-30 3 39m25-41-6 39m31-45-11 38"
+      d="M183 263 196.3 301.7 M212.1 266.5 215.5 310.4 M239.8 264.6 232.5 311.7 M264.3 259.5 250.8 306"
     />
   </g>
 </svg>

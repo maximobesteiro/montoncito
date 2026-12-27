@@ -22,11 +22,12 @@
 
 Home is the Guest's entry point. The pre-game Lobby begins after entry. The [chosen study](https://github.com/maximobesteiro/montoncito/tree/f9d5a73875497ab505305b9e5b23d4eb3b8fd921) is Wild Print with the original **Bubblegum** palette and **Coiny** title. To compare with the archived study, run `pnpm dev` on `prototype/home-identity` and open `/?variant=joker&palette=pink&font=coiny`.
 
-- Use pink paper `#ffadca` across Home, including its shared header and footer. Use ink `#22131b` for text and outlines, vermilion `#ff4727` for the offset title shadow and ticket ends, and cream `#fff3cc` for tickets.
+- In Light mode, use pink paper `#ffadca` across Home, including its shared header and footer. Use ink `#22131b` for text and outlines, vermilion `#ff4727` for the offset title shadow and ticket ends, and cream `#fff3cc` for tickets.
+- In Dark mode, use plum paper `#261423`, dark berry tickets and dialogs `#48243b`, and cream text. Use Bubblegum pink for the title, outlines, flat shadows, primary dialog actions, Joker halftone and center hat panel. Keep the vermilion accents and dark ticket symbols in both modes.
 - Place the [winking Joker](../apps/web/public/joker.svg) with its angled halftone burst on the left. On the right, tilt the title and ticket menu together by −4°. Stack the smaller Joker above the title on narrow screens. Keep the artwork clear of text and controls.
 - Set the single **Montoncito** heading in locally bundled Coiny Regular. Keep interface text in the existing sans serif. Follow the title with “Kings and Jokers are wild.” Treat the Joker as decorative beside the heading. When used alone as a brand link, give the link an accessible name.
 - Give **Casual Game**, **Join a Game** and **Create a Game** equal visual weight in that order. Use full-width ticket buttons with a shared outline, flat shadow and dashed perforations. Decorative symbols stay out of accessible names. Keep **How to Play** underlined below.
-- Preserve the real entry flows, pending states, retries, errors, dialogs, keyboard focus and compact header controls. Keep the fixed palette local to Home. Retain the theme preference and existing behavior on other screens, including the pre-game Lobby and Game room.
+- Preserve the real entry flows, pending states, retries, errors, dialogs, keyboard focus and compact header controls. Keep Bubblegum local to Home and follow the shared Light, Dark or System mode preference. Retain existing palettes on other screens, including the pre-game Lobby and Game room.
 - The [palette archive](./wild-print-palettes.md) records future options. Prototype pickers, variant navigation and preview actions stay on the prototype branch.
 
 #### Guest entry and Nickname
@@ -41,7 +42,8 @@ Home is the Guest's entry point. The pre-game Lobby begins after entry. The [cho
 
 #### Shared header identity
 
-- Keep the brand/home link on the left and compact identity plus theme controls on the right. The header remains visually quieter than the page's primary actions. Use `<nickname> ✎` without a `Playing as` prefix when editing is available.
+- On Home, place the Nickname on the left and the display mode selector on the right. The poster title is the only visible Montoncito wordmark. Elsewhere, keep the brand/home link on the left and the controls on the right.
+- Place a plain user silhouette before the Nickname. Both controls use matching monochrome outlines and transparent backgrounds. Keep the icon-only mode selector on every screen, including Home, with a checkmark beside the selected mode (Light, Dark or System) in its menu.
 - **The nickname is editable from the shared header only on Home and in the pre-game Lobby, never in Game.** The Lobby's current-player row retains its additional entry point to the same modal.
 - On Home and in the Lobby, display the shared confirmed Nickname and follow cross-tab updates. While the profile loads, show a compact loading placeholder rather than a fabricated or stale name; initialization failure offers retry.
 - In Game, show the local player's Match identity: the Nickname captured at match start, with no pencil or editing interaction. Keep that name during reconnects and after game over, even if another tab changes the shared Nickname. Wait for the match name rather than substituting the shared profile name; hide the identity control if no local match participant can be identified.

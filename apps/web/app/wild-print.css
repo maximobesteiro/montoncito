@@ -9,28 +9,40 @@
 .app-shell:has(.wild-print) {
   --paper: #ffadca;
   --ink: #22131b;
+  --print: var(--ink);
   --vermilion: #ff4727;
-  --cream: #fff3cc;
+  --ticket: #fff3cc;
+  --stub-ink: #22131b;
   --color-background: var(--paper);
   --color-foreground: var(--ink);
   --color-text-primary: var(--ink);
   --color-text-muted: var(--ink);
-  --color-brutal-border: var(--ink);
-  --color-brutal-shadow: var(--ink);
-  --color-card: var(--cream);
-  --color-surface: color-mix(in srgb, var(--ink) 8%, var(--cream));
+  --color-brutal-border: var(--print);
+  --color-brutal-shadow: var(--print);
+  --color-card: var(--ticket);
+  --color-surface: color-mix(in srgb, var(--ink) 8%, var(--ticket));
   --color-highlight-bg: var(--paper);
   --color-warning-bg: var(--paper);
   --color-brutal-primary: var(--ink);
-  --color-btn-primary: var(--ink);
+  --color-btn-primary: var(--print);
   --color-btn-primary-hover: #48313d;
   --color-btn-neutral: #48313d;
   --color-btn-neutral-hover: var(--ink);
-  --color-text-on-dark: var(--cream);
-  --color-dialog-primary-foreground: var(--cream);
+  --color-text-on-dark: var(--ticket);
+  --color-dialog-primary-foreground: var(--ticket);
   background: var(--paper);
   color: var(--ink);
   color-scheme: light;
+}
+
+.dark .app-shell:has(.wild-print) {
+  --paper: #261423;
+  --ink: #fff3cc;
+  --ticket: #48243b;
+  --print: #ffadca;
+  --color-btn-primary-hover: #ffc9dc;
+  --color-btn-neutral: #ffc9dc;
+  color-scheme: dark;
 }
 
 .app-shell:has(.wild-print) > :is(header, footer) {
@@ -41,7 +53,17 @@
   --color-card: var(--paper);
 }
 
+.app-shell:has(.wild-print) .header-brand {
+  display: none;
+}
+
+.app-shell:has(.wild-print) .header-controls {
+  width: 100%;
+  justify-content: space-between;
+}
+
 .app-shell:has(.wild-print) > footer a {
+  transition: none;
   text-decoration: underline;
 }
 
@@ -80,6 +102,7 @@
 }
 
 .wild-print-bill h1 {
+  color: var(--print);
   font:
     400 8.4cqi/1.12 Coiny,
     sans-serif;
@@ -108,9 +131,9 @@
   grid-template-columns: minmax(0, 1fr) 18%;
   align-items: stretch;
   min-height: max(44px, 2.3em);
-  border: 2px solid var(--ink);
-  background: var(--cream);
-  box-shadow: 5px 5px var(--ink);
+  border: 2px solid var(--color-brutal-border);
+  background: var(--ticket);
+  box-shadow: 5px 5px var(--color-brutal-shadow);
   font-size: clamp(1.05rem, 2.4cqi, 1.75rem);
   font-weight: 850;
   letter-spacing: -0.045em;
@@ -127,15 +150,15 @@
   display: grid;
   place-items: center;
   background: var(--vermilion);
-  color: var(--ink);
-  border-left: 2px dashed var(--ink);
+  color: var(--stub-ink);
+  border-left: 2px dashed var(--stub-ink);
 }
 
 .home-ticket:enabled:is(:hover, :focus-visible) {
   z-index: 1;
   translate: 4% 0;
-  background: var(--ink);
-  color: var(--cream);
+  background: var(--color-btn-primary);
+  color: var(--ticket);
 }
 
 .home-ticket:disabled {
