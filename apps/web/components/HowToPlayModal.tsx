@@ -44,7 +44,7 @@ export function HowToPlayModal({
               card is visible.
             </li>
             <li>
-              <span className="font-bold">Hand</span>: usually 5 cards.
+              <span className="font-bold">Hand</span>: 5 cards.
             </li>
             <li>
               <span className="font-bold">Discard piles</span>: up to 4 face-up
@@ -59,7 +59,7 @@ export function HowToPlayModal({
           </h3>
           <ul className="mt-2 list-disc pl-5 space-y-1 text-text-primary">
             <li>
-              Up to <span className="font-bold">4 build piles</span> in the
+              Unlimited <span className="font-bold">build piles</span> in the
               center.
             </li>
             <li>
