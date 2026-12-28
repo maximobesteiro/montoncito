@@ -255,6 +255,78 @@ it.each(["light", "dark"] as const)(
   },
 );
 
+it.each([
+  { width: 390, hasTouch: true },
+  { width: 1440, hasTouch: false },
+])(
+  "keeps the confirmed setting color under the pointer at $width px",
+  async ({ width, hasTouch }) => {
+    const page = await browser.newPage({
+      viewport: { width, height: 900 },
+      colorScheme: "light",
+      hasTouch,
+    });
+    try {
+      await mountLobby(page);
+      const choice = page
+        .getByRole("group", { name: "Visibility" })
+        .getByRole("radio", { name: "Private" });
+      const background = () =>
+        choice.evaluate(
+          (el) => getComputedStyle(el.parentElement!).backgroundColor,
+        );
+      if (hasTouch) {
+        await choice.tap();
+      } else {
+        await choice.hover();
+        expect(await background()).toBe("rgb(255, 173, 202)");
+        await choice.click();
+      }
+      await expect.poll(() => choice.isChecked()).toBe(true);
+      expect(await background()).toBe("rgb(34, 19, 27)");
+    } finally {
+      await page.close();
+    }
+  },
+);
+
+it.each([740, 980, 981])(
+  "links all three Lobby panel heights only in the three-column layout at %ipx",
+  async (width) => {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    try {
+      await mountLobby(page);
+      await page.evaluate(() => document.fonts.ready);
+      const heights = () =>
+        page
+          .locator(".lobby-players, .lobby-settings, .lobby-chat")
+          .evaluateAll((panels) =>
+            panels.map((panel) => panel.getBoundingClientRect().height),
+          );
+      const capacity = page.getByRole("group", { name: "Max players" });
+      await capacity.getByRole("radio", { name: "2", exact: true }).click();
+      await page.getByText("1/2 players", { exact: true }).waitFor();
+      const [smallPlayers, smallSettings, smallChat] = await heights();
+      await capacity.getByRole("radio", { name: "4", exact: true }).click();
+      await page.getByText("1/4 players", { exact: true }).waitFor();
+      const [largePlayers, largeSettings, largeChat] = await heights();
+
+      expect(largePlayers).toBeGreaterThan(smallPlayers!);
+      if (width > 980) {
+        expect(smallSettings).toBe(smallPlayers);
+        expect(smallChat).toBe(smallPlayers);
+        expect(largeSettings).toBe(largePlayers);
+        expect(largeChat).toBe(largePlayers);
+      } else {
+        expect(largeSettings).toBe(smallSettings);
+        expect(largeChat).toBe(smallChat);
+      }
+    } finally {
+      await page.close();
+    }
+  },
+);
+
 it.each(["light", "dark"] as const)(
   "renders full-contrast read-only guest settings at 320px in %s",
   async (colorScheme) => {

@@ -381,9 +381,15 @@
   z-index: 1;
 }
 
-.lobby-choice:has(input:enabled:not([aria-disabled="true"])):hover {
-  background: var(--pink);
-  color: var(--stub-ink);
+.lobby-choice input:checked {
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .lobby-choice:has(input:enabled:not(:checked, [aria-disabled="true"])):hover {
+    background: var(--pink);
+    color: var(--stub-ink);
+  }
 }
 
 .lobby-choice:has(:disabled, [aria-disabled="true"]) {
@@ -400,7 +406,7 @@
 
 /* The actual shared Chat, with all overrides bounded to the Lobby. */
 .lobby-chat {
-  height: 400px;
+  height: auto;
   min-height: 320px;
 }
 
@@ -410,6 +416,8 @@
 }
 
 .lobby-chat [role="log"] {
+  /* Messages scroll within the panel without contributing to the grid row height. */
+  contain: size;
   border: 0;
   background: transparent;
   padding: 0;
@@ -434,9 +442,11 @@
 @media (max-width: 980px) {
   .lobby-columns {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: start;
   }
   .lobby-chat {
     grid-column: 1 / -1;
+    height: 400px;
   }
 }
 
