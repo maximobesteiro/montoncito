@@ -1265,7 +1265,7 @@ it("restores the latest preference after server restart before simultaneous tab 
     });
     expect(stale.status()).toBe(409);
     await first.getByRole("button", { name: /Create a Game/ }).click();
-    await first.getByRole("heading", { name: /^Room #/ }).waitFor();
+    await first.getByRole("heading", { name: "Lobby", exact: true }).waitFor();
     await first
       .getByText("Remember after restart (you)", { exact: true })
       .waitFor();

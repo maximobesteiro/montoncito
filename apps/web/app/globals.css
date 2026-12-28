@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./wild-print.css";
+@import "./lobby.css";
 
 .chat-container {
   position: static;
@@ -324,7 +325,8 @@
 /* Resolve aliases again wherever the active palette changes. */
 :root,
 .dark,
-.app-shell:has(.wild-print) {
+.app-shell:has(.wild-print),
+.app-shell:has(.lobby-page) {
   --color-dialog-surface: var(--color-card);
   --color-dialog-foreground: var(--color-text-primary);
   --color-dialog-outline: var(--color-brutal-border);

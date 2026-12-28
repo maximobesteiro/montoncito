@@ -27,8 +27,20 @@ Home is the Guest's entry point. The pre-game Lobby begins after entry. The [cho
 - Place the [winking Joker](../apps/web/public/joker.svg) with its angled halftone burst on the left. On the right, tilt the title and ticket menu together by −4°. Stack the smaller Joker above the title on narrow screens. Keep the artwork clear of text and controls.
 - Set the single **Montoncito** heading in locally bundled Coiny Regular. Keep interface text in the existing sans serif. Follow the title with “Kings and Jokers are wild.” Treat the Joker as decorative beside the heading. When used alone as a brand link, give the link an accessible name.
 - Give **Casual Game**, **Join a Game** and **Create a Game** equal visual weight in that order. Use full-width ticket buttons with a shared outline, flat shadow and dashed perforations. Decorative symbols stay out of accessible names. Keep **How to Play** underlined below.
-- Preserve the real entry flows, pending states, retries, errors, dialogs, keyboard focus and compact header controls. Keep Bubblegum local to Home and follow the shared Light, Dark or System mode preference. Retain existing palettes on other screens, including the pre-game Lobby and Game room.
+- Preserve the real entry flows, pending states, retries, errors, dialogs, keyboard focus and compact header controls. Follow the shared Light, Dark or System mode preference. Home retains its Bubblegum palette; the pre-game Lobby uses the cream-and-pink adaptation below. The Game room retains its existing palette.
 - The [palette archive](./wild-print-palettes.md) records future options. Prototype pickers, variant navigation and preview actions stay on the prototype branch.
+
+#### Pre-game Lobby (`/room/[slug]`): approved Wild Print shell
+
+[Spec #128](https://github.com/maximobesteiro/montoncito/issues/128) selects **E · Brand · Back arrow** from the [pinned study at `23b5bd0`](https://github.com/maximobesteiro/montoncito/tree/23b5bd0f529ce35a73b6f5ccfa597d904bdcb1e1). This supersedes Home-only palette/header guidance for this route, not for Home or the Game room. The study's selectors, data and simulated actions are not production features.
+
+- Use cream paper `#fff3cc`, pale panels `#fff9e6`, pink `#ffadca`, ink `#22131b` and vermilion `#ff4727` ticket ends and wordmark shadow. Dark mode uses berry paper `#48243b`, plum panels `#261423`, cream text and pink outlines/shadows. Bright accents retain dark text. Header, footer, controls and dialogs follow the same shared Light/Dark/System preference.
+- Keep one compact header row: a named back arrow on the left, confirmed Nickname and theme controls on the right. Show one decorative Joker beside a tilted Coiny Montoncito wordmark below. Keep a semantic Lobby heading available to assistive technology; omit the visible Lobby title, abbreviated identifier, duplicate header brand and separate Leave link. Use upright Coiny panel headings with pink title bands, strong outlines and flat shadows.
+- Both arrow and wordmark deliberately return Home, never through browser history. Before admission, return without a departure request; alone, depart immediately; with others, confirm giving up the seat and permit cancellation. Navigate only after successful departure, prevent duplicate requests and retain recoverable errors, membership cleanup, Casual Game bookkeeping and late Nickname-response safeguards.
+- Pair the brand with a perforated invitation ticket. The entire ticket copies the real shareable Lobby URL. Keep the complete code visible and usable; announce success only after clipboard success, explain failure and permit retry or manual code sharing.
+- Desktop columns are Players (widest), Game settings and Chat. At 980px and below, Chat spans both columns. At 740px and below, stack brand, ticket, Players, Game settings and Chat, without overflow at 320px. Accommodate long names, codes and messages; preserve usable touch targets and visible keyboard focus.
+- Theme the actual Chat rather than a stand-in. Preserve recovered history, live messages, sender names, own-message identification, bounded scrolling and sending; retain unsent text during a disconnected send for retry after reconnection.
+- Ticket #129 establishes this shell while preserving the existing roster, settings and Ready/Start behavior. The playing-card seats and Players action area belong to #130; settings choice groups belong to #131. Both build on these scoped panel/layout styles. Admission, recovery, REST membership/configuration and WebSocket updates remain production boundaries; there are no protocol or game-rule changes.
 
 #### Guest entry and Nickname
 
@@ -42,7 +54,7 @@ Home is the Guest's entry point. The pre-game Lobby begins after entry. The [cho
 
 #### Shared header identity
 
-- On Home, place the Nickname on the left and the display mode selector on the right. The poster title is the only visible Montoncito wordmark. Elsewhere, keep the brand/home link on the left and the controls on the right.
+- On Home, place the Nickname on the left and the display mode selector on the right. The poster title is the only visible Montoncito wordmark. In the pre-game Lobby, use the back arrow and brand arrangement above. On other routes, keep the brand/home link on the left and controls on the right.
 - Place a plain user silhouette before the Nickname. Both controls use matching monochrome outlines and transparent backgrounds. Keep the icon-only mode selector on every screen, including Home, with a checkmark beside the selected mode (Light, Dark or System) in its menu.
 - **The nickname is editable from the shared header only on Home and in the pre-game Lobby, never in Game.** The Lobby's current-player row retains its additional entry point to the same modal.
 - On Home and in the Lobby, display the shared confirmed Nickname and follow cross-tab updates. While the profile loads, show a compact loading placeholder rather than a fabricated or stale name; initialization failure offers retry.
