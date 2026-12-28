@@ -69,12 +69,21 @@ export default function WaitingRoomPage() {
   const [casualUnavailable, setCasualUnavailable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState(false);
+  const startRequest = useRef(false);
+  const [readyPending, setReadyPending] = useState(false);
+  const [playerActionError, setPlayerActionError] = useState<string | null>(
+    null,
+  );
+  const readyRequest = useRef(false);
   const [leaving, setLeaving] = useState(false);
   const leavePending = useRef(false);
   const [copyResult, setCopyResult] = useState<"success" | "failure" | null>(
     null,
   );
   const [kickingPlayerId, setKickingPlayerId] = useState<string | null>(null);
+  const [kickPending, setKickPending] = useState(false);
+  const [kickError, setKickError] = useState<string | null>(null);
+  const kickRequest = useRef(false);
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [editingNickname, setEditingNickname] = useState(false);
@@ -123,6 +132,16 @@ export default function WaitingRoomPage() {
 
   const { showToast } = useToast();
   const isHost = Boolean(room && clientId && room.ownerId === clientId);
+  const kickTarget = room?.players.find((p) => p.id === kickingPlayerId);
+  useEffect(() => {
+    if (
+      kickingPlayerId &&
+      (!kickTarget || !isHost || room?.status !== "open")
+    ) {
+      setKickingPlayerId(null);
+      setKickError(null);
+    }
+  }, [kickingPlayerId, kickTarget, isHost, room?.status]);
 
   // Check if all non-host players are ready
   const allNonHostReady = useMemo(() => {
@@ -630,7 +649,18 @@ export default function WaitingRoomPage() {
   };
 
   const toggleReady = async (ready: boolean) => {
-    if (!clientId || !room) return;
+    if (
+      !clientId ||
+      !room ||
+      !admitted ||
+      isHost ||
+      room.status !== "open" ||
+      readyRequest.current
+    )
+      return;
+    readyRequest.current = true;
+    setReadyPending(true);
+    setPlayerActionError(null);
     try {
       const revision = liveRoomRevision.current;
       const updated = await apiFetch<RoomView>(`/rooms/${room.id}/ready`, {
@@ -640,25 +670,28 @@ export default function WaitingRoomPage() {
       });
       if (revision === liveRoomRevision.current) setRoom(updated);
     } catch (e) {
-      showToast(
-        e instanceof Error ? e.message : "Failed to update ready state",
-        "error",
+      setPlayerActionError(
+        e instanceof Error
+          ? e.message
+          : "Failed to update ready state. Try again.",
       );
+    } finally {
+      readyRequest.current = false;
+      setReadyPending(false);
     }
   };
 
   const startGame = async () => {
-    if (!clientId || !room) return;
-
-    // Client-side gate: check if all non-host players are ready
-    if (!allNonHostReady) {
-      showToast(
-        "All players must be ready before starting the game",
-        "warning",
-      );
+    if (
+      !clientId ||
+      !room ||
+      !admitted ||
+      room.status !== "open" ||
+      !canStart ||
+      startRequest.current
+    )
       return;
-    }
-
+    startRequest.current = true;
     setStarting(true);
     setError(null);
     try {
@@ -674,12 +707,25 @@ export default function WaitingRoomPage() {
       showToast(message, "error");
       setError(message);
     } finally {
+      startRequest.current = false;
       setStarting(false);
     }
   };
 
   const kickPlayer = async (targetId: string) => {
-    if (!clientId || !room) return;
+    if (
+      !clientId ||
+      !room ||
+      !admitted ||
+      !isHost ||
+      room.status !== "open" ||
+      kickRequest.current ||
+      !room.players.some((p) => p.id === targetId && !p.isOwner)
+    )
+      return;
+    kickRequest.current = true;
+    setKickPending(true);
+    setKickError(null);
     try {
       await apiFetch(`/rooms/${room.id}/kick/${targetId}`, {
         method: "POST",
@@ -687,13 +733,14 @@ export default function WaitingRoomPage() {
       });
       showToast("Player kicked successfully", "success");
       await refetchRoom();
+      setKickingPlayerId(null);
     } catch (e) {
-      showToast(
-        e instanceof Error ? e.message : "Failed to kick player",
-        "error",
+      setKickError(
+        e instanceof Error ? e.message : "Failed to remove player. Try again.",
       );
     } finally {
-      setKickingPlayerId(null);
+      kickRequest.current = false;
+      setKickPending(false);
     }
   };
 
@@ -940,8 +987,13 @@ export default function WaitingRoomPage() {
           </NicknameModal>
         )}
         <div className="lobby-columns">
-          <div className="lobby-panel lobby-players">
-            <h2 className="text-2xl font-bold mb-3">Players</h2>
+          <section
+            className="lobby-panel lobby-players"
+            aria-labelledby="lobby-players-title"
+          >
+            <h2 id="lobby-players-title" className="text-2xl font-bold mb-3">
+              Players
+            </h2>
 
             {loading && (
               <p className="text-text-muted font-semibold">Loading room…</p>
@@ -952,75 +1004,148 @@ export default function WaitingRoomPage() {
                 <p className="text-text-muted font-semibold mb-3">
                   {room.players.length}/{room.maxPlayers} players
                 </p>
-                <div className="space-y-2">
-                  {room.players.map((p) => (
-                    <div
-                      key={p.id}
-                      className="brutal-border p-3 bg-muted flex flex-wrap items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        {/* Ready checkmark for non-owners */}
-                        {!p.isOwner && (
-                          <div
-                            className={`w-6 h-6 brutal-border flex items-center justify-center text-sm font-bold shrink-0 ${
-                              p.isReady
-                                ? "bg-btn-success text-text-on-dark"
-                                : "bg-card"
-                            }`}
-                            title={p.isReady ? "Ready" : "Not ready"}
-                          >
-                            {p.isReady ? "✓" : ""}
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <p className="font-bold truncate">
-                            {p.displayName}
-                            {p.id === clientId ? " (you)" : ""}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        {p.id === clientId && canEditNickname && (
-                          <button
-                            aria-label="Edit nickname"
-                            className="brutal-button px-3 py-2 bg-card"
-                            onClick={openNicknameEditor}
-                          >
-                            Edit
-                          </button>
-                        )}
-                        {p.isOwner && (
-                          <span className="brutal-border px-2 py-1 bg-warning-bg font-bold text-sm">
-                            Host
+                <ul className="lobby-seats" aria-label="Player seats">
+                  {Array.from({ length: room.maxPlayers }, (_, index) => {
+                    const player = room.players[index];
+                    if (!player)
+                      return (
+                        <li
+                          key={`open-${index}`}
+                          className="lobby-seat lobby-seat-open"
+                        >
+                          <span className="lobby-seat-mark" aria-hidden="true">
+                            +
                           </span>
-                        )}
-                        {!p.isOwner && isHost && (
-                          <button
-                            onClick={() => setKickingPlayerId(p.id)}
-                            className="brutal-border w-8 h-8 flex items-center justify-center bg-card hover:bg-warning-bg transition-colors font-bold text-lg cursor-pointer"
-                            title="Kick player"
-                          >
-                            ×
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                          <strong>Open seat</strong>
+                        </li>
+                      );
+                    const local = player.id === clientId;
+                    return (
+                      <li
+                        key={player.id}
+                        className={`lobby-seat${local ? " lobby-seat-mine" : ""}`}
+                      >
+                        <span className="lobby-seat-mark" aria-hidden="true">
+                          {player.isOwner ? (
+                            <svg
+                              viewBox="0 0 32 32"
+                              width="30"
+                              fill="var(--vermilion)"
+                              stroke="#22131b"
+                              strokeWidth="2.5"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M5 23 2 7l8 6 6-10 6 10 8-6-3 16Z" />
+                              <path d="M5 27h22" />
+                            </svg>
+                          ) : player.isReady ? (
+                            "✓"
+                          ) : (
+                            "○"
+                          )}
+                        </span>
+                        <strong className="lobby-seat-name">
+                          {player.displayName}
+                        </strong>
+                        {local &&
+                          (canEditNickname ? (
+                            <button
+                              type="button"
+                              aria-label="Edit nickname"
+                              className="lobby-seat-edit"
+                              onClick={openNicknameEditor}
+                            >
+                              <span>You</span> <span aria-hidden="true">✎</span>
+                            </button>
+                          ) : (
+                            <span>You</span>
+                          ))}
+                        <small>
+                          {player.isOwner
+                            ? "Host"
+                            : player.isReady
+                              ? "Ready"
+                              : "Waiting"}
+                        </small>
+                        {!player.isOwner &&
+                          isHost &&
+                          admitted &&
+                          room.status === "open" && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setKickError(null);
+                                setKickingPlayerId(player.id);
+                              }}
+                              className="lobby-seat-remove"
+                              aria-label={`Remove ${player.displayName}`}
+                              disabled={kickPending}
+                            >
+                              <span aria-hidden="true">×</span>
+                            </button>
+                          )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {admitted && room.status === "open" && (
+                  <div className="lobby-player-action">
+                    <p role="status" aria-label="Readiness">
+                      {room.players.length < 2
+                        ? "Invite a friend to play. Need at least 2 players to start."
+                        : isHost
+                          ? allNonHostReady
+                            ? "Everyone’s ready! Start when you’re ready."
+                            : `Waiting for ${room.players
+                                .filter((p) => !p.isOwner && !p.isReady)
+                                .map((p) => p.displayName)
+                                .join(", ")} to be ready.`
+                          : myReadyState
+                            ? allNonHostReady
+                              ? "Everyone’s ready! Waiting for the host to start."
+                              : "You’re ready. Waiting for the other players."
+                            : "Ready to play? Mark yourself ready for the host."}
+                    </p>
+                    {isHost ? (
+                      <button
+                        type="button"
+                        onClick={() => void startGame()}
+                        disabled={!canStart || starting || leaving}
+                      >
+                        {starting ? "Starting…" : "Start game"}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-pressed={myReadyState}
+                        onClick={() => void toggleReady(!myReadyState)}
+                        disabled={leaving || readyPending}
+                      >
+                        {readyPending
+                          ? "Updating readiness…"
+                          : myReadyState
+                            ? "✓ Ready"
+                            : "I’m ready!"}
+                      </button>
+                    )}
+                    {playerActionError && (
+                      <p role="alert">{playerActionError}</p>
+                    )}
+                  </div>
+                )}
               </>
             )}
-          </div>
+          </section>
 
-          {kickingPlayerId && (
+          {kickingPlayerId && kickTarget && isHost && (
             <ConfirmationModal
               isOpen={true}
-              title="Kick Player"
-              message={`Are you sure you want to kick ${
-                room?.players.find((p) => p.id === kickingPlayerId)
-                  ?.displayName ?? "this player"
-              } from the room?`}
-              confirmText="Kick"
-              onConfirm={() => kickPlayer(kickingPlayerId)}
+              title="Remove player?"
+              message={`Remove ${kickTarget.displayName} from the Lobby? They will give up their seat.`}
+              error={kickError}
+              confirmText={kickPending ? "Removing…" : "Remove"}
+              isPending={kickPending}
+              onConfirm={() => void kickPlayer(kickingPlayerId)}
               onCancel={() => setKickingPlayerId(null)}
             />
           )}
@@ -1093,56 +1218,6 @@ export default function WaitingRoomPage() {
                     }
                     className="w-full brutal-border px-3 py-2 bg-card"
                   />
-                </div>
-
-                <div className="pt-2">
-                  {/* Non-host: Ready banner */}
-                  {!isHost && (
-                    <div className="brutal-border bg-btn-neutral p-4 text-center">
-                      <label className="flex items-center justify-center gap-3 cursor-pointer">
-                        <span className="text-xl font-bold text-text-on-dark">
-                          I&apos;m Ready
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={myReadyState}
-                          onChange={(e) => void toggleReady(e.target.checked)}
-                          className="w-7 h-7 brutal-border bg-card cursor-pointer accent-btn-success"
-                        />
-                      </label>
-                      <p className="text-sm text-text-on-dark/80 mt-2">
-                        All players need to be ready for the host to start the
-                        game.
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Host: Start button */}
-                  {isHost && (
-                    <>
-                      <button
-                        onClick={startGame}
-                        disabled={starting}
-                        className={`brutal-button w-full text-text-on-dark ${
-                          canStart
-                            ? "bg-btn-success hover:bg-btn-success-hover"
-                            : "bg-btn-disabled cursor-not-allowed"
-                        }`}
-                      >
-                        {starting ? "Starting…" : "Start game"}
-                      </button>
-                      {room.players.length < 2 && (
-                        <p className="text-xs text-text-muted font-semibold mt-2">
-                          Need at least 2 players to start.
-                        </p>
-                      )}
-                      {room.players.length >= 2 && !allNonHostReady && (
-                        <p className="text-xs text-text-muted font-semibold mt-2">
-                          Waiting for all players to be ready…
-                        </p>
-                      )}
-                    </>
-                  )}
                 </div>
               </>
             )}

@@ -54,7 +54,12 @@ beforeAll(async () => {
                 }))});
               },
               disconnect() {},
-              on(next) {handler = next; return () => {handler = undefined};},
+              on(next) {
+                handler = next;
+                const receive = (event) => handler?.(event.detail);
+                window.addEventListener("test-room-event", receive);
+                return () => {handler = undefined; window.removeEventListener("test-room-event", receive);};
+              },
               sendChat(text) {handler?.({type: "CHAT_MESSAGE", id: "live", playerId: localStorage.getItem("montoncito:clientId"), playerName: "Me", text, timestamp: 100});}
             });`;
         },
@@ -89,6 +94,7 @@ async function mountLobby(
   page: Page,
   options: {
     admission?: boolean;
+    guest?: boolean;
     capacity?: 2 | 3 | 4;
     code?: string;
     onReplacement?: (route: Route) => Promise<void>;
@@ -96,6 +102,7 @@ async function mountLobby(
 ) {
   const joins: unknown[] = [];
   const profileWrites: string[] = [];
+  const readyWrites: boolean[] = [];
   await page.route("https://lobby.test/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -133,22 +140,33 @@ async function mountLobby(
         json: { code: "NICKNAME_CONFLICT" },
       });
     }
+    if (path.endsWith("/ready")) readyWrites.push(request.postDataJSON().ready);
     if (path.startsWith("/rooms/"))
       return route.fulfill({
         json: {
           id: "room-1",
           slug: options.code ?? "sample-room",
-          ownerId: options.admission ? "host" : clientId,
+          ownerId: options.admission || options.guest ? "host" : clientId,
           status: "open",
           visibility: "public",
           maxPlayers: options.capacity ?? 4,
           players: [
             {
-              id: options.admission ? "host" : clientId,
-              displayName: nickname,
+              id: options.admission || options.guest ? "host" : clientId,
+              displayName: options.guest ? "Host friend" : nickname,
               isOwner: true,
               isReady: false,
             },
+            ...(options.guest
+              ? [
+                  {
+                    id: clientId,
+                    displayName: nickname,
+                    isOwner: false,
+                    isReady: readyWrites.at(-1) ?? false,
+                  },
+                ]
+              : []),
             ...Array.from(
               { length: options.capacity ? options.capacity - 1 : 0 },
               (_, i) => ({
@@ -178,7 +196,7 @@ async function mountLobby(
     await page
       .getByRole("button", { name: `Edit nickname: ${nickname}` })
       .waitFor();
-  return { joins, profileWrites };
+  return { joins, profileWrites, readyWrites };
 }
 
 it.each([320, 360, 390, 768])(
@@ -249,6 +267,34 @@ it.each([
     try {
       await mountLobby(page, { capacity, code: "WWWWWWWWWWWWWWW" });
       await page.evaluate(() => document.fonts.ready);
+      const seatList = page.getByRole("list", { name: "Player seats" });
+      const seats = seatList.getByRole("listitem");
+      expect(await seats.count()).toBe(capacity);
+      const first = await seats.nth(0).boundingBox();
+      const second = await seats.nth(1).boundingBox();
+      expect(first!.x + first!.width).toBeLessThan(second!.x);
+      expect(Math.abs(first!.y - second!.y)).toBeLessThan(12);
+      if (capacity > 2) {
+        const third = await seats.nth(2).boundingBox();
+        expect(third!.y).toBeGreaterThan(first!.y + first!.height);
+        expect(Math.abs(third!.x - first!.x)).toBeLessThan(8);
+      }
+      for (const seat of await seats.all()) {
+        expect(
+          await seat
+            .getByText(nickname, { exact: true })
+            .evaluate(
+              (el) =>
+                el.scrollWidth <= el.clientWidth &&
+                getComputedStyle(el).overflow !== "hidden",
+            ),
+        ).toBe(true);
+      }
+      const action = page.getByRole("button", { name: "Start game" });
+      const actionBox = await action.boundingBox();
+      const listBox = await seatList.boundingBox();
+      expect(actionBox!.y).toBeGreaterThan(listBox!.y + listBox!.height);
+      expect(actionBox!.height).toBeGreaterThanOrEqual(44);
       const players = await page
         .getByRole("heading", { name: "Players", exact: true })
         .boundingBox();
@@ -326,6 +372,138 @@ it.each([
 );
 
 it.each([
+  { width: 320, mode: "light" },
+  { width: 1440, mode: "dark" },
+] as const)(
+  "supports guest touch and keyboard readiness with live seats at $width px in $mode",
+  async ({ width, mode }) => {
+    const page = await browser.newPage({
+      viewport: { width, height: 900 },
+      colorScheme: mode,
+      hasTouch: true,
+    });
+    try {
+      const calls = await mountLobby(page, { guest: true });
+      const players = page.getByRole("region", { name: "Players" });
+      const seats = players.getByRole("listitem");
+      expect(await seats.count()).toBe(4);
+      expect(
+        await players.getByText("Open seat", { exact: true }).count(),
+      ).toBe(2);
+      expect(
+        await players.getByRole("button", { name: /^Remove / }).count(),
+      ).toBe(0);
+      const edit = players.getByRole("button", {
+        name: "Edit nickname",
+        exact: true,
+      });
+      const editBox = await edit.boundingBox();
+      expect(editBox!.height).toBeGreaterThanOrEqual(44);
+      await edit.tap();
+      expect(
+        await page.getByRole("textbox", { name: "Nickname" }).inputValue(),
+      ).toBe(nickname);
+      await page.keyboard.press("Escape");
+      expect(await edit.evaluate((el) => el === document.activeElement)).toBe(
+        true,
+      );
+      const ready = players.getByRole("button", { name: "I’m ready!" });
+      await ready.focus();
+      await page.keyboard.press("Space");
+      const unready = players.getByRole("button", { name: "✓ Ready" });
+      await unready.waitFor();
+      expect(await unready.getAttribute("aria-pressed")).toBe("true");
+      expect(await players.getByRole("status").innerText()).toContain(
+        "Waiting for the host",
+      );
+      expect(calls.readyWrites).toEqual([true]);
+      await unready.tap();
+      await ready.waitFor();
+      expect(calls.readyWrites).toEqual([true, false]);
+      await page.evaluate(() => {
+        const clientId = localStorage.getItem("montoncito:clientId");
+        window.dispatchEvent(
+          new CustomEvent("test-room-event", {
+            detail: {
+              type: "ROOM_UPDATED",
+              room: {
+                id: "room-1",
+                slug: "sample-room",
+                ownerId: "host",
+                status: "open",
+                visibility: "private",
+                maxPlayers: 3,
+                gameConfig: { discardPiles: 2 },
+                players: [
+                  {
+                    id: "host",
+                    displayName: "Host friend",
+                    isOwner: true,
+                    isReady: false,
+                  },
+                  {
+                    id: clientId,
+                    displayName: "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+                    isOwner: false,
+                    isReady: true,
+                  },
+                  {
+                    id: "new-friend",
+                    displayName: "Joined friend",
+                    isOwner: false,
+                    isReady: false,
+                  },
+                ],
+              },
+            },
+          }),
+        );
+      });
+      await players.getByText("3/3 players").waitFor();
+      expect(await seats.count()).toBe(3);
+      await players.getByText("Joined friend", { exact: true }).waitFor();
+      expect(await players.getByRole("status").innerText()).toContain(
+        "other players",
+      );
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width);
+    } finally {
+      await page.close();
+    }
+  },
+);
+
+it("keeps named removal confirmation inside a narrow viewport and restores keyboard focus after cancellation", async () => {
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 700 },
+    colorScheme: "dark",
+  });
+  try {
+    await mountLobby(page, { capacity: 2 });
+    const remove = page.getByRole("button", { name: `Remove ${nickname}` });
+    const box = await remove.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    await remove.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Remove player?" });
+    await dialog.waitFor();
+    expect(await dialog.innerText()).toContain(nickname);
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await page.keyboard.press("Escape");
+    expect(await dialog.count()).toBe(0);
+    expect(await remove.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    );
+  } finally {
+    await page.close();
+  }
+});
+
+it.each([
   {
     source: "header",
     colorScheme: "light",
@@ -353,6 +531,14 @@ it.each([
           source === "header" ? `Edit nickname: ${nickname}` : "Edit nickname",
         exact: true,
       });
+      if (source === "row") {
+        await opener.focus();
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Shift+Tab");
+        expect(
+          await opener.evaluate((el) => getComputedStyle(el).outlineColor),
+        ).toBe("rgb(34, 19, 27)");
+      }
       for (const dismissal of [
         "Escape",
         "Cancel",
