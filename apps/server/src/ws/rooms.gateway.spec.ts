@@ -55,6 +55,8 @@ describe('Game room synchronization over Socket.IO', () => {
         gameId: roomGameId,
         chatMessages,
       }),
+      reserveLobbySeat: () => undefined,
+      restoreLobbySeat: () => false,
       leave: leaveRoom,
       toView: () => ({}),
     };
@@ -67,7 +69,7 @@ describe('Game room synchronization over Socket.IO', () => {
       gameService,
     );
     const namespace = socketServer.of('/ws');
-    gateway.server = namespace as unknown as Server;
+    gateway.server = namespace;
     namespace.on('connection', (client) => {
       gateway.handleConnection(client);
       client.on('disconnect', () => gateway.handleDisconnect(client));
@@ -616,20 +618,6 @@ describe('Game room synchronization over Socket.IO', () => {
     expect(roomPlayers).toContainEqual({ id: 'P1' });
     expect(leaveRoom).not.toHaveBeenCalled();
   });
-
-  it('releases an open Lobby seat when its last socket disconnects', async () => {
-    roomGameId = undefined;
-    const client = await connectAs('P1');
-
-    client.disconnect();
-    await new Promise((resolve) => setTimeout(resolve, 5100));
-
-    expect(roomPlayers).not.toContainEqual({ id: 'P1' });
-    expect(leaveRoom).toHaveBeenCalledWith({
-      roomId: 'room-1',
-      clientId: 'P1',
-    });
-  }, 10000);
 
   it('synchronizes finished games as read-only and rejects new Actions consistently', async () => {
     const game = gameService.get(gameId);

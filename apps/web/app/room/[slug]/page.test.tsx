@@ -64,6 +64,7 @@ let lobby: {
   id: string;
   slug: string;
   ownerId: string;
+  hostHandoffPending?: true;
   status: string;
   visibility: string;
   maxPlayers: number;
@@ -72,6 +73,7 @@ let lobby: {
     displayName: string;
     isOwner: boolean;
     isReady: boolean;
+    reconnectMsRemaining?: number;
   }>;
   gameConfig: { discardPiles: number };
   createdAt: string;
@@ -201,6 +203,90 @@ it("renders exactly the configured ordered seats and follows live occupancy, nam
   );
   expect(within(seats).getAllByRole("listitem")).toHaveLength(2);
   expect(within(seats).getAllByText("Open seat")).toHaveLength(1);
+});
+
+it("shows each countdown on its seat and announces the host handoff beside Start game", async () => {
+  const alice = { ...lobby.players[0]!, isOwner: false, isReady: true };
+  const bob = {
+    id: "player-2",
+    displayName: "Bob",
+    isOwner: true,
+    isReady: false,
+  };
+  const carla = {
+    id: "player-3",
+    displayName: "Carla",
+    isOwner: false,
+    isReady: true,
+  };
+  lobby.ownerId = bob.id;
+  lobby.players = [bob, carla, alice];
+  mountLobby();
+  const seats = await screen.findByRole("list", { name: "Player seats" });
+
+  act(() =>
+    harness.handler?.({
+      type: "ROOM_UPDATED",
+      room: {
+        ...lobby,
+        players: [
+          { ...bob, reconnectMsRemaining: 5_000 },
+          { ...carla, reconnectMsRemaining: 3_000 },
+          alice,
+        ],
+      },
+    }),
+  );
+  const [hostSeat, otherSeat] = within(seats).getAllByRole("listitem");
+  expect(hostSeat?.textContent).toContain("BobHostDisconnected · 5s");
+  expect(otherSeat?.textContent).toContain("CarlaDisconnected · 3s");
+  expect(screen.getByText(/Waiting for Bob to reconnect/)).toBeTruthy();
+  expect(
+    screen
+      .getByRole("button", { name: "✓ Ready" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+
+  act(() =>
+    harness.handler?.({
+      type: "ROOM_UPDATED",
+      room: {
+        ...lobby,
+        ownerId: alice.id,
+        players: [
+          { ...carla, isReady: false, reconnectMsRemaining: 1_000 },
+          { ...alice, isOwner: true, isReady: false },
+        ],
+      },
+    }),
+  );
+  expect(within(seats).queryByText("Bob")).toBeNull();
+  expect(within(seats).getByText("Disconnected · 1s")).toBeTruthy();
+  expect(screen.getByText("You’re now the host.")).toBeTruthy();
+  const start = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Start game",
+  });
+  expect(start.disabled).toBe(true);
+});
+
+it("announces the host when a provisional handoff is confirmed with the same owner ID", async () => {
+  lobby.hostHandoffPending = true;
+  lobby.players[0]!.isOwner = false;
+  mountLobby();
+  await screen.findByRole("button", { name: "I’m ready!" });
+  expect(screen.queryByRole("button", { name: "Start game" })).toBeNull();
+  act(() =>
+    harness.handler?.({
+      type: "ROOM_UPDATED",
+      room: {
+        ...lobby,
+        hostHandoffPending: undefined,
+        players: [{ ...lobby.players[0], isOwner: true }],
+      },
+    }),
+  );
+  expect(screen.getByText("You’re now the host.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Start game" })).toBeTruthy();
 });
 
 it("keeps the host action with Players, gates readiness live and never starts automatically or waits for open seats", async () => {
@@ -657,6 +743,29 @@ it.each([false, true])(
     ).toBe(!casual);
   },
 );
+
+it("does not reapply remembered settings or reset Ready when a host refreshes mid-grace", async () => {
+  saveRoomSettings(lobby.slug, {
+    visibility: "private",
+    maxPlayers: 2,
+    discardPiles: 1,
+  });
+  lobby.players[0]!.reconnectMsRemaining = 4_000;
+  lobby.players.push({
+    id: "player-2",
+    displayName: "Bob",
+    isOwner: false,
+    isReady: true,
+  });
+  mountLobby();
+  await waitFor(() => expect(harness.connect).toHaveBeenCalled());
+  expect(screen.getByText("Ready")).toBeTruthy();
+  expect(
+    harness.apiFetch.mock.calls.some(
+      ([, options]) => options?.method === "PATCH",
+    ),
+  ).toBe(false);
+});
 
 it("remembers confirmed host choices for a later Lobby recreation", async () => {
   const original = harness.apiFetch.getMockImplementation()!;
@@ -1901,4 +2010,22 @@ it("does not silently rejoin after membership has been removed", async () => {
       .map(([url]) => url)
       .filter((url) => url === "/rooms/room-1/join"),
   ).toHaveLength(1);
+});
+
+it("keeps a recovered socket connected and retries a transient Lobby snapshot failure", async () => {
+  mountLobby();
+  await waitFor(() => expect(harness.connect).toHaveBeenCalled());
+  const connected = harness.connect.mock.calls.at(-1)?.[2] as () => void;
+  const previousReadCount = harness.apiFetch.mock.calls.length;
+  harness.apiFetch.mockRejectedValueOnce(new ApiHttpError(503, "Unavailable"));
+  connected();
+  await waitFor(
+    () =>
+      expect(harness.apiFetch.mock.calls.length).toBeGreaterThan(
+        previousReadCount + 1,
+      ),
+    { timeout: 2000 },
+  );
+  expect(harness.disconnect).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Start game" })).toBeTruthy();
 });

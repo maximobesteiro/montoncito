@@ -83,6 +83,101 @@ describe('Casual Game through REST and WebSocket', () => {
     return socket;
   }
 
+  function nextRoomUpdate(socket: Socket, matches = (_room: RoomView) => true) {
+    return new Promise<RoomView>((resolve) => {
+      function onEvent(event: ServerEvent) {
+        if (event.type !== 'ROOM_UPDATED' || !matches(event.room)) return;
+        socket.off('event', onEvent);
+        resolve(event.room);
+      }
+      socket.on('event', onEvent);
+    });
+  }
+
+  it('preserves the host and readiness when the last host socket reconnects during grace', async () => {
+    const room = (await create('host').expect(201)).body as Membership;
+    const guest = (await join(room, 'guest').expect(201)).body as Membership;
+    const guestSocket = await connect(guest.wsJoinToken);
+    const firstHostSocket = await connect(room.wsJoinToken);
+    const lastHostSocket = await connect(room.wsJoinToken);
+    await ready(room, 'guest').expect(201);
+    firstHostSocket.disconnect();
+
+    const disconnected = nextRoomUpdate(guestSocket);
+    lastHostSocket.io.reconnection(false);
+    lastHostSocket.io.engine.close();
+    const duringGrace = await disconnected;
+    expect(duringGrace.ownerId).toBe('host');
+    expect(duringGrace.players).toMatchObject([
+      { id: 'host', reconnectMsRemaining: expect.any(Number) },
+      { id: 'guest', isReady: true },
+    ]);
+    expect((await read(room)).players[0].reconnectMsRemaining).toBeGreaterThan(
+      0,
+    );
+    await api()
+      .post(`/rooms/${room.id}/start`)
+      .set('x-client-id', 'host')
+      .expect(409);
+
+    const restored = nextRoomUpdate(guestSocket);
+    await connect(room.wsJoinToken);
+    const afterReconnect = await restored;
+    expect(afterReconnect.ownerId).toBe('host');
+    expect(afterReconnect.players[0]).not.toHaveProperty(
+      'reconnectMsRemaining',
+    );
+    expect(afterReconnect.players[1].isReady).toBe(true);
+    await api()
+      .post(`/rooms/${room.id}/start`)
+      .set('x-client-id', 'host')
+      .expect(201);
+  });
+
+  it('expires overlapping seats independently and passes the host role to the oldest connected player', async () => {
+    const room = (await create('host').expect(201)).body as Membership;
+    await patch(room, { maxPlayers: 4 }).expect(200);
+    const guest = (await join(room, 'guest').expect(201)).body as Membership;
+    const other = (await join(room, 'other').expect(201)).body as Membership;
+    await join(room, 'next').expect(201);
+    for (const id of ['guest', 'other', 'next'])
+      await ready(room, id).expect(201);
+    const hostSocket = await connect(room.wsJoinToken);
+    const guestSocket = await connect(guest.wsJoinToken);
+    const observer = await connect(other.wsJoinToken);
+
+    const hostDisconnected = nextRoomUpdate(observer);
+    hostSocket.disconnect();
+    expect(
+      (await hostDisconnected).players[0].reconnectMsRemaining,
+    ).toBeGreaterThan(0);
+    const guestDisconnected = nextRoomUpdate(observer);
+    guestSocket.disconnect();
+    expect(
+      (await guestDisconnected).players.map(
+        (player) => player.reconnectMsRemaining !== undefined,
+      ),
+    ).toEqual([true, true, false, false]);
+
+    const bothExpired = nextRoomUpdate(
+      observer,
+      ({ players }) => players.length === 2,
+    );
+    const handoff = await nextRoomUpdate(observer);
+    expect(handoff.ownerId).toBe('other');
+    expect(handoff.players).toMatchObject([
+      { id: 'guest', reconnectMsRemaining: expect.any(Number) },
+      { id: 'other', isOwner: true, isReady: false },
+      { id: 'next', isOwner: false, isReady: false },
+    ]);
+    const afterBoth = await bothExpired;
+    expect(afterBoth.players.map(({ id }) => id)).toEqual(['other', 'next']);
+    await api()
+      .post(`/rooms/${room.id}/socket-token`)
+      .set('x-client-id', 'host')
+      .expect(403);
+  }, 10000);
+
   it('replays the guest-scoped destination after it becomes full, private and started, using the current profile', async () => {
     const target = (await casual('host')).body as Membership;
     const operationId = randomUUID();

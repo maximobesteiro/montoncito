@@ -107,6 +107,7 @@ export class RoomsController {
         visibility: dto.visibility,
         maxPlayers: dto.maxPlayers,
         gameConfig: dto.gameConfig,
+        restoreIfAlone: dto.restoreIfAlone,
       },
     });
     const roomView = this.rooms.toView(room);

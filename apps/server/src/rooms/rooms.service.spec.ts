@@ -9,6 +9,9 @@ describe('RoomsService.start', () => {
 
   beforeEach(() => {
     games = new GameService();
+    const profiles = new ProfilesService();
+    profiles.setDisplayName('P1', 'Alice');
+    profiles.setDisplayName('P2', 'Bob');
     rooms = new RoomsService(
       {
         defaultVisibility: 'public',
@@ -16,7 +19,7 @@ describe('RoomsService.start', () => {
         hardMaxPlayers: 4,
         slugLength: 10,
       },
-      new ProfilesService(),
+      profiles,
       games,
     );
   });
@@ -76,5 +79,71 @@ describe('RoomsService.start', () => {
     });
     expect(replacement.id).not.toBe(room.id);
     expect(replacement.chatMessages).toEqual([]);
+  });
+
+  it('keeps the Lobby recoverable until the last offline seat expires', () => {
+    const lobby = rooms.create({ clientId: 'P1' });
+    rooms.join({ roomId: lobby.id, clientId: 'P2' });
+    rooms.reserveLobbySeat(lobby.id, 'P1', 5000);
+    rooms.reserveLobbySeat(lobby.id, 'P2', 6000);
+
+    rooms.expireLobbySeat(lobby.id, 'P1', 5000, () => false);
+    expect(rooms.getById(lobby.id).players.map(({ id }) => id)).toEqual(['P2']);
+
+    rooms.expireLobbySeat(lobby.id, 'P2', 6000, () => false);
+    expect(() => rooms.getById(lobby.id)).toThrow('Room not found');
+  });
+
+  it('assigns the offline Lobby to the first player who actually returns after the host expires', () => {
+    const lobby = rooms.create({ clientId: 'P1' });
+    rooms.join({ roomId: lobby.id, clientId: 'P2' });
+    rooms.join({ roomId: lobby.id, clientId: 'P3', displayName: 'Carla' });
+    rooms.reserveLobbySeat(lobby.id, 'P1', 5000);
+    rooms.reserveLobbySeat(lobby.id, 'P2', 6000);
+    rooms.reserveLobbySeat(lobby.id, 'P3', 7000);
+    rooms.expireLobbySeat(lobby.id, 'P1', 5000, () => false);
+
+    expect(rooms.toView(lobby)).toMatchObject({
+      hostHandoffPending: true,
+      players: [{ isOwner: false }, { isOwner: false }],
+    });
+    expect(() =>
+      rooms.update({
+        roomId: lobby.id,
+        requesterId: 'P2',
+        patch: { visibility: 'private' },
+      }),
+    ).toThrow('Only the owner');
+    expect(() =>
+      rooms.kick({ roomId: lobby.id, requesterId: 'P2', targetId: 'P3' }),
+    ).toThrow('Only the owner');
+    expect(() => rooms.start({ roomId: lobby.id, requesterId: 'P2' })).toThrow(
+      'Only the owner',
+    );
+
+    const returningPlayer = lobby.players.find(({ id }) => id === 'P3')!;
+    expect(rooms.restoreLobbySeat(lobby, returningPlayer)).toBe(true);
+    expect(lobby.ownerId).toBe('P3');
+    expect(returningPlayer.isOwner).toBe(true);
+    expect(rooms.toView(lobby).hostHandoffPending).toBeUndefined();
+    expect(lobby.players.find(({ id }) => id === 'P2')?.reconnectDeadline).toBe(
+      6000,
+    );
+  });
+
+  it('rejects restoring remembered settings if a guest joined since the host read the empty Lobby', () => {
+    const lobby = rooms.create({ clientId: 'P1' });
+    rooms.join({ roomId: lobby.id, clientId: 'P2' });
+    rooms.setReady({ roomId: lobby.id, clientId: 'P2', ready: true });
+
+    expect(() =>
+      rooms.update({
+        roomId: lobby.id,
+        requesterId: 'P1',
+        patch: { visibility: 'private', restoreIfAlone: true },
+      }),
+    ).toThrow('The Lobby is already in use');
+    expect(lobby.visibility).toBe('public');
+    expect(lobby.players[1].ready).toBe(true);
   });
 });

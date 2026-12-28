@@ -272,6 +272,14 @@
   transform: rotate(-3deg);
 }
 
+.lobby-seat-disconnected {
+  border-style: dashed;
+}
+
+.lobby-reconnect-countdown {
+  font-variant-numeric: tabular-nums;
+}
+
 .lobby-seat-name {
   width: 100%;
   overflow-wrap: anywhere;
@@ -327,6 +335,10 @@
   text-align: center;
   font-size: 15px;
   padding-block: 8px;
+}
+
+.lobby-host-handoff {
+  display: block;
 }
 
 .lobby-player-action button {

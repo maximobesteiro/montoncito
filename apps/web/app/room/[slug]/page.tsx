@@ -19,6 +19,7 @@ import {
 } from "@/lib/guest-profile";
 import { NicknameModal } from "@/components/NicknameModal";
 import { LobbyInvitation } from "./LobbyInvitation";
+import { LobbyReconnectCountdown } from "./LobbyReconnectCountdown";
 import { LobbySettingChoices } from "./LobbySettingChoices";
 import {
   HeaderIdentity,
@@ -40,13 +41,16 @@ type RoomView = {
   status: "open" | "in_progress" | "finished";
   maxPlayers: number;
   ownerId: string;
+  hostHandoffPending?: true;
   players: Array<{
     id: string;
     displayName: string;
     isOwner: boolean;
     isReady: boolean;
+    reconnectMsRemaining?: number;
   }>;
   createdAt: string;
+  serverTime?: number;
   gameId?: string;
   gameConfig: { discardPiles: number };
 };
@@ -66,6 +70,8 @@ export default function WaitingRoomPage() {
   const [clientId, setClientId] = useState<string | null>(null);
 
   const [room, setRoom] = useState<RoomView | null>(null);
+  const [newHostId, setNewHostId] = useState<string | null>(null);
+  const [serverClockOffset, setServerClockOffset] = useState<number>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [casualUnavailable, setCasualUnavailable] = useState(false);
@@ -132,7 +138,9 @@ export default function WaitingRoomPage() {
   }, [invalidateNicknameEditor]);
 
   const { showToast } = useToast();
-  const isHost = Boolean(room && clientId && room.ownerId === clientId);
+  const isHost = Boolean(
+    room && !room.hostHandoffPending && clientId && room.ownerId === clientId,
+  );
   const kickTarget = room?.players.find((p) => p.id === kickingPlayerId);
   useEffect(() => {
     if (
@@ -159,8 +167,25 @@ export default function WaitingRoomPage() {
     return me?.isReady ?? false;
   }, [room, clientId]);
 
+  const reconnectingPlayers =
+    room?.players.filter(
+      (player) => player.reconnectMsRemaining !== undefined,
+    ) ?? [];
+  const reconnectingHost = reconnectingPlayers.find((player) => player.isOwner);
+  const reconnectHint = reconnectingHost
+    ? `Waiting for ${reconnectingHost.displayName} to reconnect. If they don’t, a connected player becomes host.`
+    : reconnectingPlayers.length > 0
+      ? `Waiting for ${reconnectingPlayers.map((player) => player.displayName).join(", ")} to reconnect.`
+      : null;
+  const newHost = room?.players.find(
+    (player) => player.id === newHostId && player.isOwner,
+  );
   const canStart = Boolean(
-    room && isHost && room.players.length >= 2 && allNonHostReady,
+    room &&
+      isHost &&
+      room.players.length >= 2 &&
+      allNonHostReady &&
+      reconnectingPlayers.length === 0,
   );
 
   const canEditNickname = Boolean(
@@ -199,6 +224,7 @@ export default function WaitingRoomPage() {
   useEffect(() => {
     let cancelled = false;
     let unsub: null | (() => void) = null;
+    let syncRetry: ReturnType<typeof setTimeout> | undefined;
     const boot = async () => {
       let casualEntry: ReturnType<typeof getCasualEntry>;
       setLoading(true);
@@ -213,6 +239,8 @@ export default function WaitingRoomPage() {
       setEditingNickname(false);
       setNicknameUnavailable(false);
       setRoom(null);
+      setNewHostId(null);
+      setServerClockOffset(undefined);
 
       try {
         casualEntry = getCasualEntry(sanitizedSlug);
@@ -243,13 +271,16 @@ export default function WaitingRoomPage() {
         setRoom(view);
         setAdmissionUncertain(unresolvedAdmission.current === view.id);
 
-        // 1b) If we're the host, re-apply locally saved settings (best-effort).
-        // This mitigates room recreation/reset after everyone leaves.
+        // Restore remembered settings for an empty/recreated Lobby. A refresh
+        // must not change the live settings or readiness of other members.
         const saved = getRoomSettings(sanitizedSlug);
         if (
           !casualEntry &&
           saved &&
+          !view.hostHandoffPending &&
           view.ownerId === clientId &&
+          view.players.length === 1 &&
+          view.players[0]?.reconnectMsRemaining === undefined &&
           view.status === "open"
         ) {
           try {
@@ -257,6 +288,7 @@ export default function WaitingRoomPage() {
               method: "PATCH",
               clientId,
               body: JSON.stringify({
+                restoreIfAlone: true,
                 visibility: saved.visibility,
                 maxPlayers: saved.maxPlayers,
                 gameConfig: { discardPiles: saved.discardPiles },
@@ -294,6 +326,18 @@ export default function WaitingRoomPage() {
           setError(null);
           setRoom(joinedRoom);
 
+          let previousOwnerId = joinedRoom.hostHandoffPending
+            ? null
+            : joinedRoom.ownerId;
+          function applyRoomSnapshot(updated: RoomView) {
+            const ownerId = updated.hostHandoffPending ? null : updated.ownerId;
+            if (ownerId !== previousOwnerId) {
+              previousOwnerId = ownerId;
+              setNewHostId(updated.status === "open" ? ownerId : null);
+            }
+            setRoom(updated);
+          }
+
           // 3) Connect to Socket.IO to receive presence + GAME_STARTED
           const sock = getSocketClient();
           unsub = sock.on((ev) => {
@@ -305,8 +349,7 @@ export default function WaitingRoomPage() {
                 !updated.players.some((player) => player.id === clientId)
               )
                 endNicknameEditing();
-              // Update room state (including player list) in real-time
-              setRoom(ev.room as RoomView);
+              applyRoomSnapshot(updated);
             }
             if (ev.type === "GAME_STARTED") {
               departureSession.current++;
@@ -329,33 +372,52 @@ export default function WaitingRoomPage() {
             if (ev.type === "CHAT_HISTORY") {
               setChatMessages(ev.messages);
             }
-            // Note: PLAYER_JOINED and PLAYER_LEFT are presence indicators (online/offline status)
-            // but don't change the room's player list. Use ROOM_UPDATED for actual roster changes.
           });
+          let syncSequence = 0;
           const synchronizeRoom = async () => {
+            clearTimeout(syncRetry);
+            const sequence = ++syncSequence;
             const revision = liveRoomRevision.current;
+            const startedAt = performance.now();
             try {
               const current = await apiFetch<RoomView>(`/rooms/${view.id}`, {
                 method: "GET",
                 clientId,
               });
-              if (cancelled || revision !== liveRoomRevision.current) return;
+              if (cancelled || sequence !== syncSequence) return;
+              if (current.serverTime !== undefined) {
+                // Estimate the server clock in the local monotonic clock's
+                // frame so delayed live snapshots don't restart a countdown.
+                const midpoint = (startedAt + performance.now()) / 2;
+                setServerClockOffset(current.serverTime - midpoint);
+              }
+              if (revision !== liveRoomRevision.current) return;
               if (!current.players.some((player) => player.id === clientId))
                 throw new ApiHttpError(
                   403,
                   "Your Lobby membership was removed.",
                 );
-              setRoom(current);
+              applyRoomSnapshot(current);
             } catch (error) {
-              if (cancelled || revision !== liveRoomRevision.current) return;
+              if (
+                cancelled ||
+                sequence !== syncSequence ||
+                revision !== liveRoomRevision.current
+              )
+                return;
+              if (
+                !(error instanceof ApiHttpError) ||
+                (error.status !== 403 && error.status !== 404)
+              ) {
+                // A failed metadata read must not close a recovered socket.
+                if (sock.isConnected)
+                  syncRetry = setTimeout(synchronizeRoom, 1000);
+                return;
+              }
               sock.disconnect();
               setAdmitted(false);
               invalidateNicknameEditor();
-              const unavailable = Boolean(
-                casualEntry &&
-                  error instanceof ApiHttpError &&
-                  (error.status === 403 || error.status === 404),
-              );
+              const unavailable = Boolean(casualEntry);
               setCasualUnavailable(unavailable);
               setError(
                 unavailable
@@ -591,6 +653,7 @@ export default function WaitingRoomPage() {
     void boot();
     return () => {
       cancelled = true;
+      clearTimeout(syncRetry);
       retryAdmission.current = null;
       // These are lifetime counters, not DOM refs: invalidate their latest values.
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1024,10 +1087,11 @@ export default function WaitingRoomPage() {
                         </li>
                       );
                     const local = player.id === clientId;
+                    const reconnecting = player.reconnectMsRemaining;
                     return (
                       <li
                         key={player.id}
-                        className={`lobby-seat${local ? " lobby-seat-mine" : ""}`}
+                        className={`lobby-seat${local ? " lobby-seat-mine" : ""}${reconnecting !== undefined ? " lobby-seat-disconnected" : ""}`}
                       >
                         <span className="lobby-seat-mark" aria-hidden="true">
                           {player.isOwner ? (
@@ -1042,6 +1106,8 @@ export default function WaitingRoomPage() {
                               <path d="M5 23 2 7l8 6 6-10 6 10 8-6-3 16Z" />
                               <path d="M5 27h22" />
                             </svg>
+                          ) : reconnecting !== undefined ? (
+                            "−"
                           ) : player.isReady ? (
                             "✓"
                           ) : (
@@ -1052,13 +1118,26 @@ export default function WaitingRoomPage() {
                           {player.displayName}
                         </strong>
                         {local && <span>You</span>}
-                        <small>
-                          {player.isOwner
-                            ? "Host"
-                            : player.isReady
-                              ? "Ready"
-                              : "Waiting"}
-                        </small>
+                        {player.isOwner && <small>Host</small>}
+                        {reconnecting !== undefined ? (
+                          <LobbyReconnectCountdown
+                            remainingMs={reconnecting}
+                            localDeadline={
+                              room.serverTime !== undefined &&
+                              serverClockOffset !== undefined
+                                ? room.serverTime +
+                                  reconnecting -
+                                  serverClockOffset
+                                : undefined
+                            }
+                          />
+                        ) : (
+                          !player.isOwner && (
+                            <small>
+                              {player.isReady ? "Ready" : "Waiting"}
+                            </small>
+                          )
+                        )}
                         {!player.isOwner &&
                           isHost &&
                           admitted &&
@@ -1083,20 +1162,29 @@ export default function WaitingRoomPage() {
                 {admitted && room.status === "open" && (
                   <div className="lobby-player-action">
                     <p role="status" aria-label="Readiness">
-                      {room.players.length < 2
-                        ? "Invite a friend to play. Need at least 2 players to start."
-                        : isHost
-                          ? allNonHostReady
-                            ? "Everyone’s ready! Start when you’re ready."
-                            : `Waiting for ${room.players
-                                .filter((p) => !p.isOwner && !p.isReady)
-                                .map((p) => p.displayName)
-                                .join(", ")} to be ready.`
-                          : myReadyState
+                      {newHost &&
+                        newHost.reconnectMsRemaining === undefined && (
+                          <strong className="lobby-host-handoff">
+                            {isHost
+                              ? "You’re now the host."
+                              : `${newHost.displayName} is now the host.`}
+                          </strong>
+                        )}
+                      {reconnectHint ??
+                        (room.players.length < 2
+                          ? "Invite a friend to play. Need at least 2 players to start."
+                          : isHost
                             ? allNonHostReady
-                              ? "Everyone’s ready! Waiting for the host to start."
-                              : "You’re ready. Waiting for the other players."
-                            : "Ready to play? Mark yourself ready for the host."}
+                              ? "Everyone’s ready! Start when you’re ready."
+                              : `Waiting for ${room.players
+                                  .filter((p) => !p.isOwner && !p.isReady)
+                                  .map((p) => p.displayName)
+                                  .join(", ")} to be ready.`
+                            : myReadyState
+                              ? allNonHostReady
+                                ? "Everyone’s ready! Waiting for the host to start."
+                                : "You’re ready. Waiting for the other players."
+                              : "Ready to play? Mark yourself ready for the host.")}
                     </p>
                     {isHost ? (
                       <button

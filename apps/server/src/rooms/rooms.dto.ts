@@ -8,6 +8,7 @@ export const UpdateRoomSchema = z
   .object({
     visibility: z.enum(['public', 'private']).optional(),
     maxPlayers: z.coerce.number().int().min(2).max(4).optional(),
+    restoreIfAlone: z.literal(true).optional(),
     gameConfig: z
       .object({
         discardPiles: z.coerce.number().int().min(1).max(4).optional(),
@@ -36,15 +37,18 @@ export const RoomViewSchema = z.object({
   status: z.enum(['open', 'in_progress', 'finished']),
   maxPlayers: z.number().int().min(2).max(4),
   ownerId: z.string().min(1),
+  hostHandoffPending: z.literal(true).optional(),
   players: z.array(
     z.object({
       id: z.string().min(1),
       displayName: z.string().min(1),
       isOwner: z.boolean(),
       isReady: z.boolean(),
+      reconnectMsRemaining: z.number().int().nonnegative().optional(),
     }),
   ),
   createdAt: z.string().min(1),
+  serverTime: z.number().int().nonnegative().optional(),
   gameId: z.string().min(1).optional(),
   gameConfig: z.object({
     discardPiles: z.number().int().min(1).max(4),

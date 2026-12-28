@@ -8,7 +8,7 @@ import {
   ConnectedSocket,
 } from '@nestjs/websockets';
 import { Inject, forwardRef, type OnModuleDestroy } from '@nestjs/common';
-import { Server, Socket } from 'socket.io';
+import { Namespace, Socket } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import { ConfigService } from '@nestjs/config';
 import { WsJoinClaims } from './auth';
@@ -33,6 +33,8 @@ function key(roomId: string, playerId: string) {
   return `${roomId}::${playerId}`;
 }
 
+const LOBBY_RECONNECT_GRACE_MS = 5_000;
+
 @WebSocketGateway({
   namespace: '/ws',
   cors: { origin: true, credentials: true },
@@ -40,7 +42,7 @@ function key(roomId: string, playerId: string) {
 export class RoomsGateway
   implements OnGatewayConnection, OnGatewayDisconnect, OnModuleDestroy
 {
-  @WebSocketServer() server!: Server;
+  @WebSocketServer() server!: Namespace;
 
   private conns = new Map<string, Conn>(); // socket.id -> claims
   private byPlayer = new Map<string, Set<string>>(); // "roomId::playerId" -> Set<socket.id>
@@ -70,7 +72,8 @@ export class RoomsGateway
       const decoded = jwt.verify(raw, wsSecret) as Record<string, unknown>; // will throw if expired/bad
       const claims = WsJoinClaims.parse(decoded);
       const room = this.rooms.getById(claims.roomId);
-      if (!room.players.some((player) => player.id === claims.playerId)) {
+      const player = room.players.find(({ id }) => id === claims.playerId);
+      if (!player) {
         throw new Error('Player is no longer a member of this room');
       }
 
@@ -78,9 +81,7 @@ export class RoomsGateway
       this.conns.set(client.id, claims);
 
       const k = key(claims.roomId, claims.playerId);
-      const pendingLeave = this.pendingLeaves.get(k);
-      if (pendingLeave) clearTimeout(pendingLeave);
-      this.pendingLeaves.delete(k);
+      this.cancelPendingLeave(k);
       if (!this.byPlayer.has(k)) this.byPlayer.set(k, new Set());
       this.byPlayer.get(k)!.add(client.id);
 
@@ -88,6 +89,9 @@ export class RoomsGateway
       const ev = { type: 'PLAYER_JOINED', playerId: claims.playerId } as const;
       assertServerEvent(ev);
       this.server.to(claims.roomId).emit('event', ev);
+      if (this.rooms.restoreLobbySeat(room, player)) {
+        this.emitRoomUpdated(room.id, this.rooms.toView(room));
+      }
     } catch {
       client.disconnect(true);
     }
@@ -99,50 +103,36 @@ export class RoomsGateway
 
     this.conns.delete(client.id);
     const k = key(claims.roomId, claims.playerId);
-    const set = this.byPlayer.get(k);
-    if (set) {
-      set.delete(client.id);
-      if (set.size === 0) {
-        this.byPlayer.delete(k);
-        const timer = setTimeout(() => {
-          this.pendingLeaves.delete(k);
-          if (this.byPlayer.has(k)) return;
-          try {
-            const room = this.rooms.getById(claims.roomId);
-            if (room.gameId) return;
-            // Keep disconnected Lobby members while another player is online.
-            // An explicit REST leave or kick still removes membership immediately.
-            if (
-              room.players.some((player) =>
-                this.byPlayer.has(key(room.id, player.id)),
-              )
-            )
-              return;
-            let result: ReturnType<RoomsService['leave']> | undefined;
-            for (const player of [...room.players]) {
-              result = this.rooms.leave({
-                roomId: room.id,
-                clientId: player.id,
-              });
-            }
-            if (result?.room) {
-              this.emitRoomUpdated(
-                claims.roomId,
-                this.rooms.toView(result.room),
-              );
-            }
-          } catch {
-            // An absent room or explicitly departed player needs no cleanup.
-          }
-        }, 5000);
-        timer.unref();
-        this.pendingLeaves.set(k, timer);
-        return;
-      }
-    }
+    const sockets = this.byPlayer.get(k);
+    if (!sockets) return;
+    sockets.delete(client.id);
+    if (sockets.size > 0) return;
+    this.byPlayer.delete(k);
 
-    // Player still has other sockets connected, just close this one
-    // No need to broadcast anything
+    const deadline = Date.now() + LOBBY_RECONNECT_GRACE_MS;
+    const { roomId, playerId } = claims;
+    const room = this.rooms.reserveLobbySeat(roomId, playerId, deadline);
+    if (!room) return;
+
+    const timer = setTimeout(() => {
+      this.pendingLeaves.delete(k);
+      const updated = this.rooms.expireLobbySeat(
+        roomId,
+        playerId,
+        deadline,
+        (id) => this.byPlayer.has(key(roomId, id)),
+      );
+      if (updated) this.emitRoomUpdated(roomId, this.rooms.toView(updated));
+    }, LOBBY_RECONNECT_GRACE_MS);
+    timer.unref();
+    this.pendingLeaves.set(k, timer);
+    this.emitRoomUpdated(room.id, this.rooms.toView(room));
+  }
+
+  private cancelPendingLeave(playerKey: string) {
+    const timer = this.pendingLeaves.get(playerKey);
+    if (timer) clearTimeout(timer);
+    this.pendingLeaves.delete(playerKey);
   }
 
   /** Notify room members that this room has become a Game room. */
@@ -176,18 +166,15 @@ export class RoomsGateway
   /** If you want to kick a player's sockets after REST /leave */
   public disconnectPlayer(roomId: string, playerId: string) {
     const k = key(roomId, playerId);
+    this.cancelPendingLeave(k);
     const set = this.byPlayer.get(k);
     if (!set) return;
 
-    // Safety check: ensure WebSocket server is initialized
-    if (!this.server?.sockets?.sockets) return;
-
-    for (const sid of set) {
-      const sock = this.server.sockets.sockets.get(sid);
-      sock?.disconnect(true);
-      this.conns.delete(sid);
-    }
     this.byPlayer.delete(k);
+    for (const sid of set) {
+      this.conns.delete(sid);
+      this.server?.sockets.get(sid)?.disconnect(true);
+    }
   }
 
   /** Optional: targeted error to a single socket (if you later track socket by player) */

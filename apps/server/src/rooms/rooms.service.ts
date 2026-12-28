@@ -24,6 +24,7 @@ export type PlayerRef = {
   id: string; // clientId
   isOwner: boolean;
   ready: boolean;
+  reconnectDeadline?: number;
 };
 
 export type GameConfig = {
@@ -39,6 +40,7 @@ export type Room = {
   status: RoomStatus;
   maxPlayers: number;
   ownerId: string;
+  awaitingConnectedHost?: boolean;
   players: PlayerRef[];
   createdAt: string;
   gameId?: string;
@@ -220,6 +222,62 @@ export class RoomsService {
     return room;
   }
 
+  private findOpenLobby(id: string): Room | undefined {
+    const room = this.roomsById.get(id);
+    return room?.status === 'open' ? room : undefined;
+  }
+
+  public reserveLobbySeat(roomId: string, playerId: string, deadline: number) {
+    const room = this.findOpenLobby(roomId);
+    const player = room?.players.find(({ id }) => id === playerId);
+    if (!player) return;
+    player.reconnectDeadline = deadline;
+    return room;
+  }
+
+  public restoreLobbySeat(room: Room, player: PlayerRef): boolean {
+    if (room.status !== 'open') return false;
+    const wasReserved = player.reconnectDeadline !== undefined;
+    delete player.reconnectDeadline;
+    if (room.awaitingConnectedHost) {
+      this.assignHost(room, player.id);
+      delete room.awaitingConnectedHost;
+      return true;
+    }
+    return wasReserved;
+  }
+
+  public expireLobbySeat(
+    roomId: string,
+    playerId: string,
+    deadline: number,
+    isConnected: (id: string) => boolean,
+  ): Room | undefined {
+    const room = this.findOpenLobby(roomId);
+    const player = room?.players.find(({ id }) => id === playerId);
+    if (!room || player?.reconnectDeadline !== deadline) return;
+
+    const connected = room.players.find(({ id }) => isConnected(id));
+    const reserved = room.players.find(
+      ({ id, reconnectDeadline }) =>
+        id !== playerId && reconnectDeadline !== undefined,
+    );
+    if (!connected && !reserved) {
+      this.removeLobby(room);
+      return;
+    }
+
+    this.leave({
+      roomId,
+      clientId: playerId,
+      successorId: (connected ?? reserved)?.id,
+    });
+    // Keep an owner in the view while everyone is offline, but give the role
+    // to the first actual connection rather than waiting for that seat.
+    if (player.isOwner) room.awaitingConnectedHost = !connected;
+    return room;
+  }
+
   public lobbiesFor(clientId: string): Room[] {
     return [...this.roomsById.values()].filter(
       (room) => room.status === 'open' && this.hasPlayer(room, clientId),
@@ -284,6 +342,7 @@ export class RoomsService {
       visibility?: Visibility;
       maxPlayers?: number;
       gameConfig?: Partial<GameConfig>;
+      restoreIfAlone?: true;
     };
   }): Room {
     const room = this.roomsById.get(params.roomId);
@@ -296,6 +355,13 @@ export class RoomsService {
       throw new ConflictException(
         'Room cannot be updated once the game has started or finished',
       );
+    }
+    if (
+      params.patch.restoreIfAlone &&
+      (room.players.length !== 1 ||
+        room.players[0].reconnectDeadline !== undefined)
+    ) {
+      throw new ConflictException('The Lobby is already in use');
     }
 
     // visibility
@@ -369,6 +435,7 @@ export class RoomsService {
   }
 
   public toView(room: Room): RoomView {
+    const now = Date.now();
     return {
       id: room.id,
       slug: room.slug,
@@ -376,16 +443,21 @@ export class RoomsService {
       status: room.status,
       maxPlayers: room.maxPlayers,
       ownerId: room.ownerId,
+      ...(room.awaitingConnectedHost && { hostHandoffPending: true as const }),
       players: room.players.map((p) => {
         const prof = this.profiles.get(p.id) ?? this.profiles.getOrCreate(p.id);
         return {
           id: p.id,
           displayName: prof.displayName,
-          isOwner: p.isOwner,
+          isOwner: p.isOwner && !room.awaitingConnectedHost,
           isReady: p.ready,
+          ...(p.reconnectDeadline !== undefined && {
+            reconnectMsRemaining: Math.max(0, p.reconnectDeadline - now),
+          }),
         };
       }),
       createdAt: room.createdAt,
+      serverTime: now,
       gameId: room.gameId,
       gameConfig: room.gameConfig,
     };
@@ -431,7 +503,11 @@ export class RoomsService {
     return room;
   }
 
-  public leave(params: { roomId: string; clientId: string }): {
+  public leave(params: {
+    roomId: string;
+    clientId: string;
+    successorId?: string;
+  }): {
     room?: Room;
     deleted?: true;
     id: string;
@@ -455,16 +531,13 @@ export class RoomsService {
     this.invalidateCasualMembership(params.clientId, room.id);
 
     if (room.players.length === 0) {
-      // Delete room entirely
-      this.roomsById.delete(room.id);
-      this.roomIdBySlug.delete(room.slug);
+      this.removeLobby(room);
       return { id: room.id, deleted: true };
     }
 
-    // If owner left, transfer ownership to the oldest remaining player
     if (removed.isOwner) {
-      room.ownerId = room.players[0].id;
-      room.players = room.players.map((p, i) => ({ ...p, isOwner: i === 0 }));
+      const successor = room.players.find((p) => p.id === params.successorId);
+      this.assignHost(room, successor?.id ?? room.players[0].id);
     }
 
     // Reset all remaining players' ready state when roster changes
@@ -535,13 +608,18 @@ export class RoomsService {
   public start(params: { roomId: string; requesterId: string }): Room {
     const room = this.roomsById.get(params.roomId);
     if (!room) throw new NotFoundException('Room not found');
-    if (room.ownerId !== params.requesterId)
+    if (!this.isOwner(room, params.requesterId))
       throw new ForbiddenException('Only the owner can start the game');
     if (room.status === 'in_progress' && room.gameId) return room;
     if (room.status !== 'open') throw new ConflictException('Room is not open');
     if (room.players.length < 2 || room.players.length > 4) {
       throw new ConflictException(
         'Between two and four players are required to start',
+      );
+    }
+    if (room.players.some((player) => player.reconnectDeadline !== undefined)) {
+      throw new ConflictException(
+        'Wait for disconnected players to return or leave the Lobby',
       );
     }
 
@@ -614,7 +692,19 @@ export class RoomsService {
   }
 
   private isOwner(room: Room, clientId: string): boolean {
-    return room.ownerId === clientId;
+    return !room.awaitingConnectedHost && room.ownerId === clientId;
+  }
+
+  private assignHost(room: Room, playerId: string) {
+    room.ownerId = playerId;
+    for (const player of room.players) player.isOwner = player.id === playerId;
+  }
+
+  private removeLobby(room: Room) {
+    for (const player of room.players)
+      this.invalidateCasualMembership(player.id, room.id);
+    this.roomsById.delete(room.id);
+    this.roomIdBySlug.delete(room.slug);
   }
 
   /** Reset all players' ready state to false */
