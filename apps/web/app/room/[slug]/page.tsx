@@ -1051,19 +1051,7 @@ export default function WaitingRoomPage() {
                         <strong className="lobby-seat-name">
                           {player.displayName}
                         </strong>
-                        {local &&
-                          (canEditNickname ? (
-                            <button
-                              type="button"
-                              aria-label="Edit nickname"
-                              className="lobby-seat-edit"
-                              onClick={openNicknameEditor}
-                            >
-                              <span>You</span> <span aria-hidden="true">✎</span>
-                            </button>
-                          ) : (
-                            <span>You</span>
-                          ))}
+                        {local && <span>You</span>}
                         <small>
                           {player.isOwner
                             ? "Host"

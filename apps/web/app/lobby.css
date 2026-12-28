@@ -272,10 +272,6 @@
   transform: rotate(-3deg);
 }
 
-.lobby-page .lobby-seat-mine :focus-visible {
-  outline-color: var(--stub-ink);
-}
-
 .lobby-seat-name {
   width: 100%;
   overflow-wrap: anywhere;
@@ -309,16 +305,6 @@
 .lobby-seat-open strong {
   font-size: 15px;
   font-weight: 600;
-}
-
-.lobby-seat-edit {
-  min-width: 44px;
-  min-height: 44px;
-  font-size: 13px;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
 }
 
 .lobby-seat-remove {

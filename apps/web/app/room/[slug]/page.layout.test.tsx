@@ -669,9 +669,12 @@ it.each([
       expect(
         await players.getByRole("button", { name: /^Remove / }).count(),
       ).toBe(0);
-      const edit = players.getByRole("button", {
-        name: "Edit nickname",
-        exact: true,
+      await players.getByText("You", { exact: true }).tap();
+      expect(
+        await page.getByRole("dialog", { name: "Edit nickname" }).count(),
+      ).toBe(0);
+      const edit = page.getByRole("banner").getByRole("button", {
+        name: `Edit nickname: ${nickname}`,
       });
       const editBox = await edit.boundingBox();
       expect(editBox!.height).toBeGreaterThanOrEqual(44);
@@ -781,20 +784,18 @@ it("keeps named removal confirmation inside a narrow viewport and restores keybo
 
 it.each([
   {
-    source: "header",
     colorScheme: "light",
     surface: "rgb(255, 249, 230)",
     primary: "rgb(255, 173, 202)",
   },
   {
-    source: "row",
     colorScheme: "dark",
     surface: "rgb(38, 20, 35)",
     primary: "rgb(255, 173, 202)",
   },
 ] as const)(
-  "uses the $colorScheme Lobby theme and restores focus to the $source opener after dismissal",
-  async ({ source, colorScheme, surface, primary }) => {
+  "uses the $colorScheme Lobby theme and restores focus to the header after dismissal",
+  async ({ colorScheme, surface, primary }) => {
     const page = await browser.newPage({
       viewport: { width: 390, height: 800 },
       colorScheme,
@@ -803,18 +804,9 @@ it.each([
     try {
       await mountLobby(page);
       const opener = page.getByRole("button", {
-        name:
-          source === "header" ? `Edit nickname: ${nickname}` : "Edit nickname",
+        name: `Edit nickname: ${nickname}`,
         exact: true,
       });
-      if (source === "row") {
-        await opener.focus();
-        await page.keyboard.press("Tab");
-        await page.keyboard.press("Shift+Tab");
-        expect(
-          await opener.evaluate((el) => getComputedStyle(el).outlineColor),
-        ).toBe("rgb(34, 19, 27)");
-      }
       for (const dismissal of [
         "Escape",
         "Cancel",

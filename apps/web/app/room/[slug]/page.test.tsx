@@ -774,12 +774,17 @@ it("replaces a copy failure when an earlier clipboard write succeeds later", asy
   expect(screen.getByText("Invitation copied.")).toBeTruthy();
 });
 
-it("opens one modal from the host header and current-player row, not an inline editor", async () => {
+it("opens the nickname editor from the host header and keeps You as plain text", async () => {
   mountLobby();
   const header = within(screen.getByRole("banner"));
-  fireEvent.click(
-    await header.findByRole("button", { name: "Edit nickname: Alice" }),
-  );
+  const edit = await header.findByRole("button", {
+    name: "Edit nickname: Alice",
+  });
+  const seats = within(screen.getByRole("list", { name: "Player seats" }));
+  expect(seats.queryByRole("button", { name: /Edit nickname/ })).toBeNull();
+  fireEvent.click(seats.getByText("You"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(edit);
   expect(screen.getAllByRole("dialog", { name: "Edit nickname" })).toHaveLength(
     1,
   );
@@ -790,19 +795,12 @@ it("opens one modal from the host header and current-player row, not an inline e
   fireEvent.change(screen.getByRole("textbox", { name: "Nickname" }), {
     target: { value: "One session" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Edit nickname" }));
-  expect(screen.getAllByRole("dialog", { name: "Edit nickname" })).toHaveLength(
-    1,
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(edit);
   expect(
     (screen.getByRole("textbox", { name: "Nickname" }) as HTMLInputElement)
       .value,
-  ).toBe("One session");
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  fireEvent.click(screen.getByRole("button", { name: "Edit nickname" }));
-  expect(screen.getAllByRole("dialog", { name: "Edit nickname" })).toHaveLength(
-    1,
-  );
+  ).toBe("Alice");
   expect(screen.getByText("Host")).toBeTruthy();
 });
 afterEach(() => {
@@ -817,9 +815,8 @@ it("saves canonical names for an already-ready guest in header and row without c
     { id: "player-1", displayName: "Alice", isOwner: false, isReady: true },
   ];
   mountLobby();
-  fireEvent.click(await screen.findByRole("button", { name: "Edit nickname" }));
-  expect(screen.getAllByRole("button", { name: "Edit nickname" })).toHaveLength(
-    1,
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Edit nickname: Alice" }),
   );
   fireEvent.change(screen.getByRole("textbox", { name: "Nickname" }), {
     target: { value: "  Sol  " },
@@ -935,7 +932,9 @@ it("keeps a cross-tab draft, shows the latest confirmation and requires explicit
 
 it("loads membership-aware Shuffle suggestions without confirming and retains conflicts and exhausted drafts", async () => {
   mountLobby();
-  fireEvent.click(await screen.findByRole("button", { name: "Edit nickname" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Edit nickname: Alice" }),
+  );
   profile = { ...profile, suggestions: ["Luna"] };
   fireEvent.click(screen.getByRole("button", { name: "Shuffle" }));
   await waitFor(() =>

@@ -262,7 +262,7 @@ it("Casual Game creates a public default Lobby, joins it live, recovers a ready 
         .getAttribute("aria-pressed"),
     ).toBe("true");
     await home
-      .getByRole("button", { name: "Edit nickname", exact: true })
+      .getByRole("button", { name: /^Edit nickname:/ })
       .click();
     const input = home.getByRole("textbox", { name: "Nickname", exact: true });
     await input.fill("Casual renamed");
@@ -748,7 +748,7 @@ it("Casual Game admits a conflicting nickname immediately, persists its canonica
       ),
     ).toBe("Alex_2");
     await guest.page
-      .getByRole("button", { name: "Edit nickname", exact: true })
+      .getByRole("button", { name: /^Edit nickname:/ })
       .click();
     const input = guest.page.getByRole("textbox", {
       name: "Nickname",
@@ -1544,7 +1544,7 @@ it("restores the confirmed nickname when Lobby Shuffle runs after a server resta
       .getByText("Remember through Shuffle", { exact: true })
       .waitFor();
     await guest.page
-      .getByRole("button", { name: "Edit nickname", exact: true })
+      .getByRole("button", { name: /^Edit nickname:/ })
       .click();
     let started = () => {};
     const renewing = new Promise<void>((resolve) => {
@@ -1725,7 +1725,7 @@ it("retains the draft and confirmed nickname on failure and prevents duplicate s
   }
 }, 20_000);
 
-it("edits only your Lobby row, delivers live renames, preserves readiness and rejects capitalization conflicts", async () => {
+it("edits Lobby nicknames from the header, delivers live renames, preserves readiness and rejects capitalization conflicts", async () => {
   const host = await client(1440, "Boppo");
   const guest = await client(390, "Moki");
   try {
@@ -1743,7 +1743,7 @@ it("edits only your Lobby row, delivers live renames, preserves readiness and re
     for (const player of [host, guest]) {
       expect(
         await player.page
-          .getByRole("button", { name: "Edit nickname", exact: true })
+          .getByRole("button", { name: /^Edit nickname/ })
           .count(),
       ).toBe(1);
       expect(
@@ -1759,7 +1759,7 @@ it("edits only your Lobby row, delivers live renames, preserves readiness and re
       .getByText("Ready", { exact: true })
       .waitFor();
     await guest.page
-      .getByRole("button", { name: "Edit nickname", exact: true })
+      .getByRole("button", { name: "Edit nickname: Moki" })
       .click();
     const input = guest.page.getByRole("textbox", {
       name: "Nickname",
@@ -1797,7 +1797,7 @@ it("edits only your Lobby row, delivers live renames, preserves readiness and re
       .waitFor();
     expect(await ready.getAttribute("aria-pressed")).toBe("true");
     await host.page
-      .getByRole("button", { name: "Edit nickname", exact: true })
+      .getByRole("button", { name: "Edit nickname: Boppo" })
       .click();
     const hostInput = host.page.getByRole("textbox", {
       name: "Nickname",
@@ -1806,7 +1806,7 @@ it("edits only your Lobby row, delivers live renames, preserves readiness and re
     await hostInput.fill("Host draft");
     await hostInput.press("Escape");
     await host.page
-      .getByRole("button", { name: "Edit nickname", exact: true })
+      .getByRole("button", { name: "Edit nickname: Boppo" })
       .click();
     expect(await hostInput.inputValue()).toBe("Boppo");
     await hostInput.fill("Fizzi");
@@ -1874,7 +1874,7 @@ it.each(["ready", "settings"])(
           .waitFor();
       }
       await target.page
-        .getByRole("button", { name: "Edit nickname", exact: true })
+        .getByRole("button", { name: /^Edit nickname:/ })
         .click();
       await target.page
         .getByRole("textbox", { name: "Nickname", exact: true })
@@ -1951,7 +1951,7 @@ it("handles exhausted generated names across joined Lobbies and explains a confl
       expect(joined.status()).toBe(201);
     }
     await page
-      .getByRole("button", { name: "Edit nickname", exact: true })
+      .getByRole("button", { name: /^Edit nickname:/ })
       .click();
     const input = page.getByRole("textbox", { name: "Nickname", exact: true });
     await input.fill("Moki");
@@ -2025,7 +2025,7 @@ it.each([false, true])(
       await page.getByRole("button", { name: /Create a Game/ }).click();
       await page.waitForURL("**/room/**");
       await page
-        .getByRole("button", { name: "Edit nickname", exact: true })
+        .getByRole("button", { name: /^Edit nickname:/ })
         .click();
       let firstSave = true;
       await page.route(`${server.url}/profile`, async (route) => {
@@ -2114,7 +2114,7 @@ it.each(["before", "after"] as const)(
         .getByText("Ready", { exact: true })
         .waitFor();
       await guest.page
-        .getByRole("button", { name: "Edit nickname", exact: true })
+        .getByRole("button", { name: /^Edit nickname:/ })
         .click();
       await guest.page.route(`${server.url}/profile`, async (route) => {
         if (route.request().method() !== "PATCH") return route.continue();
@@ -2893,7 +2893,7 @@ it.each([1440, 390])(
       await nextBob.getByRole("button", { name: "Join", exact: true }).click();
       await nextBob.getByText("Alice", { exact: true }).waitFor();
       await nextAlice
-        .getByRole("button", { name: "Edit nickname", exact: true })
+        .getByRole("button", { name: /^Edit nickname:/ })
         .click();
       await nextAlice
         .getByRole("textbox", { name: "Nickname", exact: true })
