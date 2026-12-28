@@ -1805,12 +1805,14 @@ it.each(["ready", "settings"])(
         await guest.page.getByRole("checkbox", { name: "I'm Ready" }).click();
         await host.page.locator('[title="Ready"]').waitFor();
       } else {
-        await host.page.getByRole("combobox").selectOption("private");
-        await vi.waitFor(async () =>
-          expect(await guest.page.getByRole("combobox").inputValue()).toBe(
-            "private",
-          ),
-        );
+        await host.page
+          .getByRole("group", { name: "Visibility" })
+          .getByRole("radio", { name: "Private" })
+          .click();
+        await guest.page
+          .getByRole("group", { name: "Visibility" })
+          .getByText("Private (selected)", { exact: true })
+          .waitFor();
       }
       await target.page
         .getByRole("button", { name: "Edit nickname", exact: true })
@@ -2717,7 +2719,10 @@ async function lobby(
   });
   const slug = alice.page.url().split("/").pop()!;
   await alice.page.getByText("Discard piles", { exact: true }).waitFor();
-  await alice.page.locator('input[type="number"]').last().fill("2");
+  await alice.page
+    .getByRole("group", { name: "Discard piles" })
+    .getByRole("radio", { name: "2" })
+    .click();
   await bob.page.getByRole("button", { name: /Join a Game/ }).click();
   await bob.page.getByPlaceholder("Enter game ID").fill(slug);
   await bob.page.getByRole("button", { name: "Join", exact: true }).click();
