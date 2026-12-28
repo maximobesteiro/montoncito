@@ -123,17 +123,49 @@
 
 .lobby-invite {
   width: 100%;
-  grid-template-columns: minmax(0, 1fr) 34%;
-  font-size: clamp(22px, 2.4vw, 30px);
+  display: block;
   transform: rotate(2deg);
-  letter-spacing: 0.04em;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
-.lobby-invite:enabled:is(:hover, :focus-visible) {
-  translate: none;
-  transform: rotate(0);
-  color: var(--ink);
-  background: var(--ticket);
+.lobby-invite-shadow {
+  display: block;
+  filter: drop-shadow(5px 5px 0 var(--print));
+}
+
+.lobby-invite-paper {
+  grid-template-columns: minmax(0, 1fr) 34%;
+  font-size: clamp(22px, 2.4vw, 30px);
+  letter-spacing: 0.04em;
+  box-shadow: none;
+  /* Each radius is zero until its corresponding copy succeeds. */
+  --punch-1: clamp(0px, var(--punch-count) * 5.75px, 5.75px);
+  --punch-2: clamp(0px, (var(--punch-count) - 1) * 5.75px, 5.75px);
+  --punch-3: clamp(0px, (var(--punch-count) - 2) * 4.75px, 4.75px);
+  --punch-4: clamp(0px, (var(--punch-count) - 3) * 4.75px, 4.75px);
+  mask-image:
+    radial-gradient(
+      circle at 100% 20%,
+      transparent calc(var(--punch-1) - 0.75px),
+      #000 var(--punch-1)
+    ),
+    radial-gradient(
+      circle at 100% 69%,
+      transparent calc(var(--punch-2) - 0.75px),
+      #000 var(--punch-2)
+    ),
+    radial-gradient(
+      circle at 100% 42%,
+      transparent calc(var(--punch-3) - 0.75px),
+      #000 var(--punch-3)
+    ),
+    radial-gradient(
+      circle at 100% 86%,
+      transparent calc(var(--punch-4) - 0.75px),
+      #000 var(--punch-4)
+    );
+  mask-composite: intersect;
 }
 
 .lobby-invite small {
@@ -153,13 +185,27 @@
 .lobby-invite .home-ticket-stub {
   font-size: 16px;
   letter-spacing: -0.025em;
-  padding: 8px;
+  line-height: 1.15;
+  padding: 8px 10px;
+  text-align: center;
 }
 
-.lobby-copy-feedback {
-  margin-top: 12px;
-  overflow-wrap: anywhere;
-  font-size: 14px;
+.lobby-invite-caption {
+  display: grid;
+}
+
+.lobby-invite [data-visible] {
+  grid-area: 1 / 1;
+}
+
+.lobby-invite [data-visible="false"] {
+  visibility: hidden;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lobby-invite:hover .home-ticket-stub {
+    background: color-mix(in srgb, var(--vermilion) 82%, var(--pink));
+  }
 }
 
 .lobby-columns {

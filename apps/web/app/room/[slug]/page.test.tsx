@@ -751,6 +751,29 @@ it("offers one accessible Lobby brand and a full-code ticket that reports copy f
   );
 });
 
+it("replaces a copy failure when an earlier clipboard write succeeds later", async () => {
+  let confirmFirstCopy!: () => void;
+  const firstCopy = new Promise<void>((resolve) => {
+    confirmFirstCopy = resolve;
+  });
+  const writeText = vi
+    .fn()
+    .mockReturnValueOnce(firstCopy)
+    .mockRejectedValueOnce(new Error("denied"));
+  Object.assign(navigator, { clipboard: { writeText } });
+  mountLobby();
+  await screen.findByRole("button", { name: "Edit nickname: Alice" });
+  const ticket = screen.getByRole("button", { name: /Copy invite link/ });
+
+  fireEvent.click(ticket);
+  fireEvent.click(ticket);
+  await screen.findByRole("alert");
+  await act(async () => confirmFirstCopy());
+
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByText("Invitation copied.")).toBeTruthy();
+});
+
 it("opens one modal from the host header and current-player row, not an inline editor", async () => {
   mountLobby();
   const header = within(screen.getByRole("banner"));

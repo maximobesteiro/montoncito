@@ -18,6 +18,7 @@ import {
   type GuestProfile,
 } from "@/lib/guest-profile";
 import { NicknameModal } from "@/components/NicknameModal";
+import { LobbyInvitation } from "./LobbyInvitation";
 import { LobbySettingChoices } from "./LobbySettingChoices";
 import {
   HeaderIdentity,
@@ -80,9 +81,6 @@ export default function WaitingRoomPage() {
   const [leaving, setLeaving] = useState(false);
   const leavePending = useRef(false);
   const departureSession = useRef(0);
-  const [copyResult, setCopyResult] = useState<"success" | "failure" | null>(
-    null,
-  );
   const [kickingPlayerId, setKickingPlayerId] = useState<string | null>(null);
   const [kickPending, setKickPending] = useState(false);
   const [kickError, setKickError] = useState<string | null>(null);
@@ -785,20 +783,6 @@ export default function WaitingRoomPage() {
     }
   };
 
-  const copyInvite = async () => {
-    setCopyResult(null);
-    try {
-      const invitation = new URL(
-        `/room/${encodeURIComponent(room?.slug ?? sanitizedSlug)}`,
-        window.location.origin,
-      );
-      await navigator.clipboard.writeText(invitation.href);
-      setCopyResult("success");
-    } catch {
-      setCopyResult("failure");
-    }
-  };
-
   const leaveRoom = async () => {
     if (!clientId || !room || leavePending.current) return;
     leavePending.current = true;
@@ -859,6 +843,8 @@ export default function WaitingRoomPage() {
     },
     [showToast],
   );
+
+  const invitationCode = room?.slug ?? sanitizedSlug;
 
   return (
     <div className="lobby-page">
@@ -944,32 +930,7 @@ export default function WaitingRoomPage() {
               Montoncito
             </button>
           </div>
-          <div className="lobby-invitation">
-            <button
-              type="button"
-              onClick={copyInvite}
-              className="home-ticket lobby-invite"
-              aria-label={`Copy invite link. Invite code: ${room?.slug ?? sanitizedSlug}`}
-            >
-              <span className="home-ticket-label">
-                <small>Invite code</small>
-                {room?.slug ?? sanitizedSlug}
-              </span>
-              <span className="home-ticket-stub" aria-hidden="true">
-                Copy invite
-              </span>
-            </button>
-            {copyResult && (
-              <p
-                role={copyResult === "failure" ? "alert" : "status"}
-                className="lobby-copy-feedback"
-              >
-                {copyResult === "success"
-                  ? "Invitation copied."
-                  : "Couldn't copy the invitation. Try again, or share the code above."}
-              </p>
-            )}
-          </div>
+          <LobbyInvitation key={invitationCode} code={invitationCode} />
         </div>
         {error && (
           <div role="alert" className="brutal-border bg-warning-bg p-3">

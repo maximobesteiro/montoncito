@@ -204,6 +204,115 @@ async function mountLobby(
   return { joins, profileWrites, readyWrites };
 }
 
+it.each([
+  { width: 320, hasTouch: true },
+  { width: 1100, hasTouch: false },
+])(
+  "keeps the invitation in place while copying at $width px",
+  async ({ width, hasTouch }) => {
+    const page = await browser.newPage({
+      viewport: { width, height: 900 },
+      hasTouch,
+    });
+    page.setDefaultTimeout(3000);
+    try {
+      await page.addInitScript(() => {
+        let attempts = 0;
+        Object.defineProperty(navigator, "clipboard", {
+          value: {
+            async writeText() {
+              attempts++;
+              if (attempts === 1) throw new Error("Permission denied");
+              if (attempts === 6) {
+                await new Promise<void>((resolve) => {
+                  window.addEventListener("resolve-copy", () => resolve(), {
+                    once: true,
+                  });
+                });
+              }
+            },
+          },
+        });
+      });
+      await mountLobby(page);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await page.clock.install();
+      const ticket = page.getByRole("button", {
+        name: /Copy invite link.*sample-room/,
+      });
+      const paper = ticket.locator(".lobby-invite-paper");
+      const readPunchCount = () =>
+        paper.evaluate((element) =>
+          getComputedStyle(element).getPropertyValue("--punch-count").trim(),
+        );
+      const status = page.locator(".lobby-invitation").getByRole("status");
+      const panels = page.locator(".lobby-columns");
+      const ticketBefore = await ticket.boundingBox();
+      const panelsBefore = await panels.boundingBox();
+      const activate = () => (hasTouch ? ticket.tap() : ticket.click());
+
+      if (!hasTouch) {
+        await ticket.hover();
+        expect(await ticket.boundingBox()).toEqual(ticketBefore);
+      }
+
+      await activate();
+      await ticket.getByText("Try again").waitFor();
+      expect(await readPunchCount()).toBe("0");
+      expect(await ticket.boundingBox()).toEqual(ticketBefore);
+      expect(await panels.boundingBox()).toEqual(panelsBefore);
+
+      for (const punches of ["1", "2", "3", "4"]) {
+        await activate();
+        await expect.poll(readPunchCount).toBe(punches);
+      }
+
+      await ticket.getByText("✓ Link copied").waitFor();
+      if (hasTouch) {
+        await activate();
+      } else {
+        await ticket.focus();
+        await page.keyboard.press("Enter");
+      }
+      expect(
+        await ticket.getByText("Copy invite", { exact: true }).isVisible(),
+      ).toBe(true);
+      expect(await status.textContent()).toBe("");
+      expect(await readPunchCount()).toBe("4");
+
+      await page.evaluate(() =>
+        window.dispatchEvent(new Event("resolve-copy")),
+      );
+      await ticket.getByText("✓ Link copied").waitFor();
+      expect(await status.textContent()).toBe("Invitation copied.");
+      if (!hasTouch) {
+        expect(
+          await ticket.evaluate(
+            (element) => element === document.activeElement,
+          ),
+        ).toBe(true);
+      }
+      expect(await readPunchCount()).toBe("4");
+      expect(await ticket.boundingBox()).toEqual(ticketBefore);
+      expect(await panels.boundingBox()).toEqual(panelsBefore);
+
+      await page.clock.fastForward(2500);
+      await ticket.getByText("Copy invite", { exact: true }).waitFor();
+      expect(await readPunchCount()).toBe("4");
+
+      await page
+        .getByRole("button", { name: "Return Home", exact: true })
+        .click();
+      await page.getByRole("button", { name: "Create a Game" }).waitFor();
+      await page.goBack();
+      await ticket.getByText("Copy invite", { exact: true }).waitFor();
+      expect(await readPunchCount()).toBe("0");
+    } finally {
+      await page.close();
+    }
+  },
+);
+
 it.each(["light", "dark"] as const)(
   "keeps settings legible, touch-sized and keyboard-operable at 320px in %s",
   async (colorScheme) => {
