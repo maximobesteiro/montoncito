@@ -40,7 +40,14 @@ Home is the Guest's entry point. The pre-game Lobby begins after entry. The [cho
 - Pair the brand with a perforated invitation ticket. The entire ticket copies the real shareable Lobby URL. Keep the complete code visible and usable; announce success only after clipboard success, explain failure and permit retry or manual code sharing.
 - Desktop columns are Players (widest), Game settings and Chat. At 980px and below, Chat spans both columns. At 740px and below, stack brand, ticket, Players, Game settings and Chat, without overflow at 320px. Accommodate long names, codes and messages; preserve usable touch targets and visible keyboard focus.
 - Theme the actual Chat rather than a stand-in. Preserve recovered history, live messages, sender names, own-message identification, bounded scrolling and sending; retain unsent text during a disconnected send for retry after reconnection.
-- Ticket #129 establishes this shell while preserving the existing roster, settings and Ready/Start behavior. The playing-card seats and Players action area belong to #130; settings choice groups belong to #131. Both build on these scoped panel/layout styles. Admission, recovery, REST membership/configuration and WebSocket updates remain production boundaries; there are no protocol or game-rule changes.
+- Ticket #129 establishes this shell while preserving the existing roster, settings and Ready/Start behavior. The playing-card seats and Players action area belong to #131; settings choice groups belong to #130. Both build on these scoped panel/layout styles. Admission, recovery, REST membership/configuration and WebSocket updates remain production boundaries; there are no protocol or game-rule changes.
+
+#### Lobby settings choices (#130)
+
+- Use three labeled, single-choice rows matching the approved study: **Visibility** (Public/Private), **Max players** (2–4) and **Discard piles** (1–4). Give every segment a 44px minimum hit height, a strong outline and a full-contrast inverted selected value in both themes. Keep the existing sans serif for labels and choices.
+- An admitted host in an open Lobby edits with native radio groups: Tab enters each group, arrow keys move between valid choices and Space selects. Visible focus surrounds the whole segment. Capacity below occupancy is unavailable and explained beside the choices.
+- Show guests and closed Lobbies the same legible choices as read-only text, not faded disabled inputs. Identify the confirmed selection in screen-reader text and explain that only the host can change settings. Live room updates replace the confirmed selections without changing readiness.
+- Keep server-confirmed values while saving and announce pending feedback. Pending choices retain focus but cannot submit another request. Rejections retain current values and explain retry; a lost response triggers an authoritative read before presenting current settings for review. Preserve remembered host settings and Casual Game's server-owned entry settings, with no new transport contracts.
 
 #### Guest entry and Nickname
 
