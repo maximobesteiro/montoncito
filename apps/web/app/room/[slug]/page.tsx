@@ -79,6 +79,7 @@ export default function WaitingRoomPage() {
   const readyRequest = useRef(false);
   const [leaving, setLeaving] = useState(false);
   const leavePending = useRef(false);
+  const departureSession = useRef(0);
   const [copyResult, setCopyResult] = useState<"success" | "failure" | null>(
     null,
   );
@@ -208,6 +209,9 @@ export default function WaitingRoomPage() {
       setEntryLookupFailed(false);
       setAdmitted(false);
       setNeedsNickname(false);
+      leavePending.current = false;
+      setLeaving(false);
+      setIsLeaveModalOpen(false);
       setEditingNickname(false);
       setNicknameUnavailable(false);
       setRoom(null);
@@ -307,11 +311,13 @@ export default function WaitingRoomPage() {
               setRoom(ev.room as RoomView);
             }
             if (ev.type === "GAME_STARTED") {
+              departureSession.current++;
               liveRoomRevision.current++;
               endNicknameEditing();
               router.push(`/game/${ev.roomId}`);
             }
             if (ev.type === "KICKED") {
+              departureSession.current++;
               if (casualEntry) forgetCasualEntry(casualEntry.id);
               liveRoomRevision.current++;
               endNicknameEditing();
@@ -373,14 +379,15 @@ export default function WaitingRoomPage() {
                 return renewed;
               } catch (error) {
                 if (
+                  !cancelled &&
+                  !leavePending.current &&
                   error instanceof ApiHttpError &&
                   (error.status === 403 || error.status === 404)
                 ) {
                   sock.disconnect();
-                  if (!cancelled) {
-                    endNicknameEditing();
-                    router.push("/");
-                  }
+                  departureSession.current++;
+                  endNicknameEditing();
+                  router.push("/");
                 }
                 throw error;
               }
@@ -592,6 +599,8 @@ export default function WaitingRoomPage() {
       liveRoomRevision.current++;
       // eslint-disable-next-line react-hooks/exhaustive-deps
       nicknameSession.current++;
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      departureSession.current++;
       unsub?.();
       // Disconnect so server can treat this as leaving (refresh/navigation/tab close).
       getSocketClient().disconnect();
@@ -612,6 +621,7 @@ export default function WaitingRoomPage() {
       room.gameId &&
       room.players.some((player) => player.id === clientId)
     ) {
+      departureSession.current++;
       endNicknameEditing();
       router.push(`/game/${room.id}`);
     }
@@ -794,18 +804,20 @@ export default function WaitingRoomPage() {
     leavePending.current = true;
     setLeaving(true);
     endNicknameEditing();
-    const session = nicknameSession.current;
+    // Roster removal is expected before the REST response and invalidates the
+    // nickname editor, but only navigation/session changes invalidate departure.
+    const session = departureSession.current;
     try {
       await apiFetch(`/rooms/${room.id}/leave`, {
         method: "POST",
         clientId,
       });
-      if (nicknameSession.current !== session) return;
+      if (departureSession.current !== session) return;
       if (casualEntry) forgetCasualEntry(casualEntry.id);
       getSocketClient().disconnect();
       router.push("/");
     } catch (e) {
-      if (nicknameSession.current !== session) return;
+      if (departureSession.current !== session) return;
       setNicknameUnavailable(false);
       showToast(
         e instanceof Error ? e.message : "Failed to leave room",
@@ -814,7 +826,7 @@ export default function WaitingRoomPage() {
       leavePending.current = false;
       setLeaving(false);
     } finally {
-      if (nicknameSession.current === session) setIsLeaveModalOpen(false);
+      if (departureSession.current === session) setIsLeaveModalOpen(false);
     }
   };
 
