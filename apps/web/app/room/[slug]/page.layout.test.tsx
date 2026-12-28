@@ -36,7 +36,8 @@ beforeAll(async () => {
         resolveId(id) {
           if (id === "next/navigation") return "\0test-navigation";
           if (id === "next/link") return "\0test-link";
-          if (id === "@/lib/socket-client") return "\0test-socket";
+          if (id === "@/lib/socket-client" || id.endsWith("/lib/socket-client"))
+            return "\0test-socket";
         },
         load(id) {
           if (id === "\0test-navigation")
@@ -44,7 +45,23 @@ beforeAll(async () => {
           if (id === "\0test-link")
             return 'import {createElement} from "react"; export default function Link({children,...props}) {return createElement("a",props,children);}';
           if (id === "\0test-socket")
-            return "export const getSocketClient = () => ({connect() {}, disconnect() {}, on() {return () => {};}, sendChat() {}});";
+            return `let handler; export const getSocketClient = () => ({
+              isConnected: true,
+              connect() {
+                handler?.({type: "CHAT_HISTORY", messages: Array.from({length: 30}, (_, i) => ({
+                  id: "history-" + i, playerId: "other", playerName: "A very long sender nickname",
+                  text: "Recovered " + i + " " + "W".repeat(180), timestamp: i
+                }))});
+              },
+              disconnect() {},
+              on(next) {
+                handler = next;
+                const receive = (event) => handler?.(event.detail);
+                window.addEventListener("test-room-event", receive);
+                return () => {handler = undefined; window.removeEventListener("test-room-event", receive);};
+              },
+              sendChat(text) {handler?.({type: "CHAT_MESSAGE", id: "live", playerId: localStorage.getItem("montoncito:clientId"), playerName: "Me", text, timestamp: 100});}
+            });`;
         },
       },
     ],
@@ -77,14 +94,31 @@ async function mountLobby(
   page: Page,
   options: {
     admission?: boolean;
+    guest?: boolean;
+    capacity?: 2 | 3 | 4;
+    code?: string;
     onReplacement?: (route: Route) => Promise<void>;
   } = {},
 ) {
   const joins: unknown[] = [];
   const profileWrites: string[] = [];
+  const readyWrites: boolean[] = [];
+  let settings = {
+    visibility: "public",
+    maxPlayers: options.capacity ?? 4,
+    gameConfig: { discardPiles: 3 },
+  };
   await page.route("https://lobby.test/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
+    if (path === "/joker.svg" || path === "/fonts/coiny.woff2") {
+      return route.fulfill({
+        contentType: path.endsWith(".svg") ? "image/svg+xml" : "font/woff2",
+        body: await readFile(
+          new URL(`../../../public${path}`, import.meta.url),
+        ),
+      });
+    }
     const clientId = request.headers()["x-client-id"];
     if (path === "/profile") {
       if (request.method() === "PATCH") profileWrites.push(request.postData()!);
@@ -111,24 +145,44 @@ async function mountLobby(
         json: { code: "NICKNAME_CONFLICT" },
       });
     }
+    if (path.endsWith("/ready")) readyWrites.push(request.postDataJSON().ready);
+    if (path === "/rooms/room-1" && request.method() === "PATCH")
+      settings = { ...settings, ...request.postDataJSON() };
     if (path.startsWith("/rooms/"))
       return route.fulfill({
         json: {
           id: "room-1",
-          slug: "sample-room",
-          ownerId: options.admission ? "host" : clientId,
+          slug: options.code ?? "sample-room",
+          ownerId: options.admission || options.guest ? "host" : clientId,
           status: "open",
-          visibility: "public",
-          maxPlayers: 4,
+          ...settings,
           players: [
             {
-              id: options.admission ? "host" : clientId,
-              displayName: nickname,
+              id: options.admission || options.guest ? "host" : clientId,
+              displayName: options.guest ? "Host friend" : nickname,
               isOwner: true,
               isReady: false,
             },
+            ...(options.guest
+              ? [
+                  {
+                    id: clientId,
+                    displayName: nickname,
+                    isOwner: false,
+                    isReady: readyWrites.at(-1) ?? false,
+                  },
+                ]
+              : []),
+            ...Array.from(
+              { length: options.capacity ? options.capacity - 1 : 0 },
+              (_, i) => ({
+                id: `other-${i}`,
+                displayName: nickname,
+                isOwner: false,
+                isReady: true,
+              }),
+            ),
           ],
-          gameConfig: { discardPiles: 3 },
           createdAt: "2026-10-19",
           wsJoinToken: "token",
         },
@@ -147,8 +201,98 @@ async function mountLobby(
     await page
       .getByRole("button", { name: `Edit nickname: ${nickname}` })
       .waitFor();
-  return { joins, profileWrites };
+  return { joins, profileWrites, readyWrites };
 }
+
+it.each(["light", "dark"] as const)(
+  "keeps settings legible, touch-sized and keyboard-operable at 320px in %s",
+  async (colorScheme) => {
+    const page = await browser.newPage({
+      viewport: { width: 320, height: 900 },
+      colorScheme,
+      hasTouch: true,
+    });
+    page.setDefaultTimeout(3000);
+    try {
+      await mountLobby(page);
+      const visibility = page.getByRole("group", { name: "Visibility" });
+      const publicChoice = visibility.getByRole("radio", {
+        name: "Public",
+        exact: true,
+      });
+      await publicChoice.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect
+        .poll(() =>
+          visibility.getByRole("radio", { name: "Private" }).isChecked(),
+        )
+        .toBe(true);
+      expect(
+        await visibility
+          .getByRole("radio", { name: "Private" })
+          .evaluate((el) => el === document.activeElement),
+      ).toBe(true);
+      for (const radio of await page.getByRole("radio").all()) {
+        const box = await radio.boundingBox();
+        expect(box!.height).toBeGreaterThanOrEqual(44);
+        expect(box!.width).toBeGreaterThanOrEqual(44);
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+      }
+      const selected = visibility.getByRole("radio", { name: "Private" });
+      expect(
+        await selected.evaluate((el) => {
+          const style = getComputedStyle(el.parentElement!);
+          return { outline: style.outlineStyle, width: style.outlineWidth };
+        }),
+      ).toEqual({ outline: "solid", width: "3px" });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(320);
+    } finally {
+      await page.close();
+    }
+  },
+);
+
+it.each(["light", "dark"] as const)(
+  "renders full-contrast read-only guest settings at 320px in %s",
+  async (colorScheme) => {
+    const page = await browser.newPage({
+      viewport: { width: 320, height: 900 },
+      colorScheme,
+    });
+    try {
+      await mountLobby(page, { guest: true });
+      const visibility = page.getByRole("group", { name: "Visibility" });
+      expect(await visibility.getByRole("radio").count()).toBe(0);
+      const choice = visibility.getByText("Public (selected)", { exact: true });
+      await choice.waitFor();
+      expect(
+        await choice.evaluate((el) => {
+          const style = getComputedStyle(el);
+          return {
+            opacity: style.opacity,
+            color: style.color,
+            background: style.backgroundColor,
+          };
+        }),
+      ).toEqual({
+        opacity: "1",
+        color:
+          colorScheme === "light" ? "rgb(255, 249, 230)" : "rgb(38, 20, 35)",
+        background:
+          colorScheme === "light" ? "rgb(34, 19, 27)" : "rgb(255, 173, 202)",
+      });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(320);
+      await page.getByRole("button", { name: "I’m ready!" }).waitFor();
+    } finally {
+      await page.close();
+    }
+  },
+);
 
 it.each([320, 360, 390, 768])(
   "keeps Lobby identity and theme in one bounded header row at %ipx with full-name access",
@@ -158,7 +302,10 @@ it.each([320, 360, 390, 768])(
     try {
       await mountLobby(page);
       const header = page.getByRole("banner");
-      const brand = header.getByRole("link", { name: "Montoncito" });
+      const brand = header.getByRole("button", {
+        name: "Return Home",
+        exact: true,
+      });
       const edit = header.getByRole("button", {
         name: `Edit nickname: ${nickname}`,
       });
@@ -201,17 +348,268 @@ it.each([320, 360, 390, 768])(
 );
 
 it.each([
+  { width: 320, mode: "light", capacity: 4 },
+  { width: 390, mode: "dark", capacity: 2 },
+  { width: 800, mode: "light", capacity: 3 },
+  { width: 1440, mode: "dark", capacity: 4 },
+] as const)(
+  "lays out the real Lobby at $width px in $mode mode with long content",
+  async ({ width, mode, capacity }) => {
+    const page = await browser.newPage({
+      viewport: { width, height: 900 },
+      colorScheme: mode,
+    });
+    try {
+      await mountLobby(page, { capacity, code: "WWWWWWWWWWWWWWW" });
+      await page.evaluate(() => document.fonts.ready);
+      const seatList = page.getByRole("list", { name: "Player seats" });
+      const seats = seatList.getByRole("listitem");
+      expect(await seats.count()).toBe(capacity);
+      const first = await seats.nth(0).boundingBox();
+      const second = await seats.nth(1).boundingBox();
+      expect(first!.x + first!.width).toBeLessThan(second!.x);
+      expect(Math.abs(first!.y - second!.y)).toBeLessThan(12);
+      if (capacity > 2) {
+        const third = await seats.nth(2).boundingBox();
+        expect(third!.y).toBeGreaterThan(first!.y + first!.height);
+        expect(Math.abs(third!.x - first!.x)).toBeLessThan(8);
+      }
+      for (const seat of await seats.all()) {
+        expect(
+          await seat
+            .getByText(nickname, { exact: true })
+            .evaluate(
+              (el) =>
+                el.scrollWidth <= el.clientWidth &&
+                getComputedStyle(el).overflow !== "hidden",
+            ),
+        ).toBe(true);
+      }
+      const action = page.getByRole("button", { name: "Start game" });
+      const actionBox = await action.boundingBox();
+      const listBox = await seatList.boundingBox();
+      expect(actionBox!.y).toBeGreaterThan(listBox!.y + listBox!.height);
+      expect(actionBox!.height).toBeGreaterThanOrEqual(44);
+      const players = await page
+        .getByRole("heading", { name: "Players", exact: true })
+        .boundingBox();
+      const settings = await page
+        .getByRole("heading", { name: "Game settings" })
+        .boundingBox();
+      const chat = await page
+        .getByRole("heading", { name: "Chat", exact: true })
+        .boundingBox();
+      const brand = await page
+        .getByRole("button", { name: "Montoncito: return Home" })
+        .boundingBox();
+      const ticket = await page
+        .getByRole("button", { name: /Copy invite link/ })
+        .boundingBox();
+      if (width <= 740) {
+        expect(brand!.y + brand!.height).toBeLessThan(ticket!.y);
+        expect(ticket!.y + ticket!.height).toBeLessThan(players!.y);
+        expect(players!.y).toBeLessThan(settings!.y);
+        expect(settings!.y).toBeLessThan(chat!.y);
+      } else {
+        expect(Math.abs(players!.y - settings!.y)).toBeLessThan(2);
+        expect(players!.x).toBeLessThan(settings!.x);
+        expect(players!.width).toBeGreaterThan(settings!.width);
+        if (width <= 980) {
+          expect(chat!.y).toBeGreaterThan(settings!.y);
+          expect(chat!.width).toBeGreaterThan(players!.width);
+        } else {
+          expect(Math.abs(settings!.y - chat!.y)).toBeLessThan(2);
+          expect(settings!.x).toBeLessThan(chat!.x);
+        }
+      }
+      expect(
+        await page
+          .getByRole("banner")
+          .getByRole("link", { name: "Montoncito" })
+          .count(),
+      ).toBe(0);
+      const paper = mode === "light" ? "rgb(255, 243, 204)" : "rgb(72, 36, 59)";
+      for (const role of ["banner", "contentinfo"] as const) {
+        expect(
+          await page
+            .getByRole(role)
+            .evaluate((el) => getComputedStyle(el).backgroundColor),
+        ).toBe(paper);
+      }
+      const log = page.getByRole("log", { name: "Chat messages" });
+      await log
+        .getByText("A very long sender nickname:", { exact: true })
+        .first()
+        .waitFor();
+      expect(
+        await log.evaluate((el) => el.scrollHeight > el.clientHeight),
+      ).toBe(true);
+      const input = page.getByRole("textbox", { name: "Chat message" });
+      await input.fill("Live reply");
+      await input.press("Enter");
+      await log.getByText("Live reply", { exact: true }).waitFor();
+      expect(await log.innerText()).toContain("Me (you)");
+      expect(await input.inputValue()).toBe("");
+      await expect
+        .poll(() =>
+          log.evaluate((el) =>
+            Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop),
+          ),
+        )
+        .toBeLessThan(2);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width);
+    } finally {
+      await page.close();
+    }
+  },
+);
+
+it.each([
+  { width: 320, mode: "light" },
+  { width: 1440, mode: "dark" },
+] as const)(
+  "supports guest touch and keyboard readiness with live seats at $width px in $mode",
+  async ({ width, mode }) => {
+    const page = await browser.newPage({
+      viewport: { width, height: 900 },
+      colorScheme: mode,
+      hasTouch: true,
+    });
+    try {
+      const calls = await mountLobby(page, { guest: true });
+      const players = page.getByRole("region", { name: "Players" });
+      const seats = players.getByRole("listitem");
+      expect(await seats.count()).toBe(4);
+      expect(
+        await players.getByText("Open seat", { exact: true }).count(),
+      ).toBe(2);
+      expect(
+        await players.getByRole("button", { name: /^Remove / }).count(),
+      ).toBe(0);
+      const edit = players.getByRole("button", {
+        name: "Edit nickname",
+        exact: true,
+      });
+      const editBox = await edit.boundingBox();
+      expect(editBox!.height).toBeGreaterThanOrEqual(44);
+      await edit.tap();
+      expect(
+        await page.getByRole("textbox", { name: "Nickname" }).inputValue(),
+      ).toBe(nickname);
+      await page.keyboard.press("Escape");
+      expect(await edit.evaluate((el) => el === document.activeElement)).toBe(
+        true,
+      );
+      const ready = players.getByRole("button", { name: "I’m ready!" });
+      await ready.focus();
+      await page.keyboard.press("Space");
+      const unready = players.getByRole("button", { name: "✓ Ready" });
+      await unready.waitFor();
+      expect(await unready.getAttribute("aria-pressed")).toBe("true");
+      expect(await players.getByRole("status").innerText()).toContain(
+        "Waiting for the host",
+      );
+      expect(calls.readyWrites).toEqual([true]);
+      await unready.tap();
+      await ready.waitFor();
+      expect(calls.readyWrites).toEqual([true, false]);
+      await page.evaluate(() => {
+        const clientId = localStorage.getItem("montoncito:clientId");
+        window.dispatchEvent(
+          new CustomEvent("test-room-event", {
+            detail: {
+              type: "ROOM_UPDATED",
+              room: {
+                id: "room-1",
+                slug: "sample-room",
+                ownerId: "host",
+                status: "open",
+                visibility: "private",
+                maxPlayers: 3,
+                gameConfig: { discardPiles: 2 },
+                players: [
+                  {
+                    id: "host",
+                    displayName: "Host friend",
+                    isOwner: true,
+                    isReady: false,
+                  },
+                  {
+                    id: clientId,
+                    displayName: "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+                    isOwner: false,
+                    isReady: true,
+                  },
+                  {
+                    id: "new-friend",
+                    displayName: "Joined friend",
+                    isOwner: false,
+                    isReady: false,
+                  },
+                ],
+              },
+            },
+          }),
+        );
+      });
+      await players.getByText("3/3 players").waitFor();
+      expect(await seats.count()).toBe(3);
+      await players.getByText("Joined friend", { exact: true }).waitFor();
+      expect(await players.getByRole("status").innerText()).toContain(
+        "other players",
+      );
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width);
+    } finally {
+      await page.close();
+    }
+  },
+);
+
+it("keeps named removal confirmation inside a narrow viewport and restores keyboard focus after cancellation", async () => {
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 700 },
+    colorScheme: "dark",
+  });
+  try {
+    await mountLobby(page, { capacity: 2 });
+    const remove = page.getByRole("button", { name: `Remove ${nickname}` });
+    const box = await remove.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    await remove.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Remove player?" });
+    await dialog.waitFor();
+    expect(await dialog.innerText()).toContain(nickname);
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await page.keyboard.press("Escape");
+    expect(await dialog.count()).toBe(0);
+    expect(await remove.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    );
+  } finally {
+    await page.close();
+  }
+});
+
+it.each([
   {
     source: "header",
     colorScheme: "light",
-    surface: "rgb(255, 255, 255)",
-    primary: "rgb(59, 130, 246)",
+    surface: "rgb(255, 249, 230)",
+    primary: "rgb(255, 173, 202)",
   },
   {
     source: "row",
     colorScheme: "dark",
-    surface: "rgb(20, 20, 20)",
-    primary: "rgb(96, 165, 250)",
+    surface: "rgb(38, 20, 35)",
+    primary: "rgb(255, 173, 202)",
   },
 ] as const)(
   "uses the $colorScheme Lobby theme and restores focus to the $source opener after dismissal",
@@ -228,6 +626,14 @@ it.each([
           source === "header" ? `Edit nickname: ${nickname}` : "Edit nickname",
         exact: true,
       });
+      if (source === "row") {
+        await opener.focus();
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Shift+Tab");
+        expect(
+          await opener.evaluate((el) => getComputedStyle(el).outlineColor),
+        ).toBe("rgb(34, 19, 27)");
+      }
       for (const dismissal of [
         "Escape",
         "Cancel",
@@ -279,6 +685,63 @@ it.each([
     }
   },
 );
+
+it("follows System changes and explicit Light/Dark choices, including an open dialog and keyboard focus", async () => {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 800 },
+    colorScheme: "light",
+  });
+  try {
+    await mountLobby(page);
+    const header = page.getByRole("banner");
+    const background = () =>
+      header.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(await background()).toBe("rgb(255, 243, 204)");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect.poll(background).toBe("rgb(72, 36, 59)");
+    const edit = header.getByRole("button", {
+      name: `Edit nickname: ${nickname}`,
+    });
+    await edit.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Edit nickname" });
+    expect(
+      await dialog.evaluate((el) => getComputedStyle(el).backgroundColor),
+    ).toBe("rgb(38, 20, 35)");
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect
+      .poll(() => dialog.evaluate((el) => getComputedStyle(el).backgroundColor))
+      .toBe("rgb(255, 249, 230)");
+    await page.keyboard.press("Escape");
+    const mode = header.getByRole("button", { name: "Toggle theme" });
+    await mode.click();
+    expect(
+      await page
+        .getByRole("option", { name: "System" })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+    await page.getByRole("option", { name: "Dark", exact: true }).click();
+    await expect.poll(background).toBe("rgb(72, 36, 59)");
+    await mode.click();
+    await page.getByRole("option", { name: "Light", exact: true }).click();
+    await expect.poll(background).toBe("rgb(255, 243, 204)");
+    const back = header.getByRole("button", {
+      name: "Return Home",
+      exact: true,
+    });
+    await back.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    expect(await back.evaluate((el) => el.matches(":focus-visible"))).toBe(
+      true,
+    );
+    expect(await back.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe(
+      "solid",
+    );
+  } finally {
+    await page.close();
+  }
+});
 
 it.each(["Escape", "Cancel", "backdrop", "Close dialog"])(
   "contains admission focus and returns Home on %s without confirming the draft",

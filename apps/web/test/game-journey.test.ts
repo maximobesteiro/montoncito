@@ -222,7 +222,10 @@ it("Casual Game creates a public default Lobby, joins it live, recovers a ready 
     });
     await host.page.getByRole("button", { name: /Casual Game/ }).click();
     await host.page.waitForURL("**/room/**");
-    await host.page.getByText("Casual host (you)", { exact: true }).waitFor();
+    await host.page
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Casual host", { exact: true })
+      .waitFor();
     const rooms = await (await fetch(`${server.url}/rooms`)).json();
     expect(rooms.items).toHaveLength(1);
     expect(rooms.items[0]).toMatchObject({
@@ -234,8 +237,11 @@ it("Casual Game creates a public default Lobby, joins it live, recovers a ready 
     await guest.page.getByRole("button", { name: /Casual Game/ }).click();
     await guest.page.waitForURL(host.page.url());
     await host.page.getByText("Casual guest", { exact: true }).waitFor();
-    await guest.page.getByRole("checkbox", { name: "I'm Ready" }).click();
-    await host.page.locator('[title="Ready"]').waitFor();
+    await guest.page.getByRole("button", { name: "I’m ready!" }).click();
+    await host.page
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Ready", { exact: true })
+      .waitFor();
     const hostHome = await host.openPage();
     await hostHome.getByRole("button", { name: /Casual Game/ }).click();
     await hostHome.waitForURL(host.page.url());
@@ -249,10 +255,12 @@ it("Casual Game creates a public default Lobby, joins it live, recovers a ready 
     const home = await guest.openPage();
     await home.getByRole("button", { name: /Casual Game/ }).click();
     await home.waitForURL(host.page.url());
-    await home.getByRole("checkbox", { name: "I'm Ready" }).waitFor();
+    await home.getByRole("button", { name: "✓ Ready" }).waitFor();
     expect(
-      await home.getByRole("checkbox", { name: "I'm Ready" }).isChecked(),
-    ).toBe(true);
+      await home
+        .getByRole("button", { name: "✓ Ready" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
     await home
       .getByRole("button", { name: "Edit nickname", exact: true })
       .click();
@@ -314,7 +322,10 @@ it("Casual handoff does not re-admit a guest kicked after the destination read",
     await guest.page.getByRole("button", { name: "Find another game" }).click();
     await guest.page.waitForURL("http://localhost:4173/");
     await guest.page.getByRole("button", { name: /Casual Game/ }).click();
-    await guest.page.getByText("Guest (you)", { exact: true }).waitFor();
+    await guest.page
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Guest", { exact: true })
+      .waitFor();
   } finally {
     await guest.close();
     await host.close();
@@ -431,7 +442,11 @@ it("Casual handoff reload preserves server settings through boot and later Lobby
       await host.page.reload();
       await host.page.addStyleTag({ content: css });
       await host.page.addScriptTag({ content: script });
-      await host.page.getByText("Host (you)", { exact: true }).waitFor();
+      await host.page
+        .getByRole("list", { name: "Player seats" })
+        .getByText("Host", { exact: true })
+        .first()
+        .waitFor();
       const current = await (
         await fetch(`${server.url}/rooms/${destination.id}`)
       ).json();
@@ -448,7 +463,11 @@ it("Casual handoff reload preserves server settings through boot and later Lobby
     await host.page.locator('[title="Exit room"]').click();
     await host.page.waitForURL("http://localhost:4173/");
     await host.page.getByRole("button", { name: /Casual Game/ }).click();
-    await host.page.getByText("Host (you)", { exact: true }).waitFor();
+    await host.page
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Host", { exact: true })
+      .first()
+      .waitFor();
     const rooms = await (await fetch(`${server.url}/rooms`)).json();
     expect(rooms.items).toHaveLength(1);
     expect(rooms.items[0].id).not.toBe(destination.id);
@@ -511,7 +530,10 @@ it.each(["session read", "identity read", "malformed destination"])(
         sessionStorage.removeItem(`montoncito:casual-destination:${id}`);
       }, guest.id);
       await guest.page.getByRole("button", { name: "Retry entry" }).click();
-      await guest.page.getByText("Guest (you)", { exact: true }).waitFor();
+      await guest.page
+        .getByRole("list", { name: "Player seats" })
+        .getByText("Guest", { exact: true })
+        .waitFor();
       expect((await (await fetch(`${server.url}/rooms`)).json()).total).toBe(1);
     } finally {
       await guest.close();
@@ -702,7 +724,10 @@ it("Casual Game admits a conflicting nickname immediately, persists its canonica
     await guest.page.waitForURL(host.page.url());
     await home.getByText("Alex_2", { exact: true }).waitFor();
     release();
-    await guest.page.getByText("Alex_2 (you)", { exact: true }).waitFor();
+    await guest.page
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Alex_2", { exact: true })
+      .waitFor();
     expect(
       await guest.page
         .getByRole("textbox", { name: "Nickname", exact: true })
@@ -787,7 +812,8 @@ it.each(["revision", "generation"] as const)(
       await guest.page.waitForURL("**/room/**");
       if (ordering === "revision") {
         await guest.page
-          .getByText("Newer confirmation (you)", { exact: true })
+          .getByRole("list", { name: "Player seats" })
+          .getByText("Newer confirmation", { exact: true })
           .waitFor();
       } else {
         await guest.page
@@ -856,7 +882,8 @@ it.each(["ordinary", "fallback", "conflicting"])(
       await guest.page.getByRole("button", { name: /Casual Game/ }).click();
       await guest.page.waitForURL(`**/room/${destination.slug}`);
       await guest.page
-        .getByText(`${destination.profile.displayName} (you)`, { exact: true })
+        .getByRole("list", { name: "Player seats" })
+        .getByText(destination.profile.displayName, { exact: true })
         .waitFor();
       expect(attempts[0]!.operationId).toMatch(/^[a-f0-9-]{36}$/);
       expect(attempts[1]!.operationId).toBe(attempts[0]!.operationId);
@@ -976,7 +1003,8 @@ it.each(["deleted", "departed", "restarted"])(
         .click();
       await guest.page.waitForURL("**/room/**");
       await guest.page
-        .getByText("Remembered guest (you)", { exact: true })
+        .getByRole("list", { name: "Player seats" })
+        .getByText("Remembered guest", { exact: true })
         .waitFor();
       expect(freshId).not.toBe(operationId);
       expect((await (await fetch(`${server.url}/rooms`)).json()).total).toBe(1);
@@ -1026,7 +1054,8 @@ it("Casual Game prevents duplicate requests while pending and allows retry after
     await guest.page.getByRole("button", { name: /Casual Game/ }).click();
     await guest.page.waitForURL("**/room/**");
     await guest.page
-      .getByText("Pending guest (you)", { exact: true })
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Pending guest", { exact: true })
       .waitFor();
   } finally {
     release();
@@ -1049,7 +1078,8 @@ it("Casual Game restores the confirmed nickname when the server restarts between
     await guest.page.getByRole("button", { name: /Casual Game/ }).click();
     await guest.page.waitForURL("**/room/**");
     await guest.page
-      .getByText("Remembered casual (you)", { exact: true })
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Remembered casual", { exact: true })
       .waitFor();
     const profile = await (
       await fetch(`${server.url}/profile`, {
@@ -1265,9 +1295,10 @@ it("restores the latest preference after server restart before simultaneous tab 
     });
     expect(stale.status()).toBe(409);
     await first.getByRole("button", { name: /Create a Game/ }).click();
-    await first.getByRole("heading", { name: /^Room #/ }).waitFor();
+    await first.getByRole("heading", { name: "Lobby", exact: true }).waitFor();
     await first
-      .getByText("Remember after restart (you)", { exact: true })
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Remember after restart", { exact: true })
       .waitFor();
     const room = await (
       await first.request.get(
@@ -1311,7 +1342,8 @@ it("keeps the remembered nickname recoverable when restoration fails after resta
       .waitFor();
     await reopened.getByRole("button", { name: /Create a Game/ }).click();
     await reopened
-      .getByText("Retained on failure (you)", { exact: true })
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Retained on failure", { exact: true })
       .waitFor();
     expect(
       await (
@@ -1483,7 +1515,8 @@ it("restores an invite nickname when initialization delivery spans a server rest
     release();
     const invite = await opening;
     await invite
-      .getByText("Restore before invite (you)", { exact: true })
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Restore before invite", { exact: true })
       .waitFor();
     expect(
       await (
@@ -1507,7 +1540,8 @@ it("restores the confirmed nickname when Lobby Shuffle runs after a server resta
       .waitFor();
     await guest.page.getByRole("button", { name: /Create a Game/ }).click();
     await guest.page
-      .getByText("Remember through Shuffle (you)", { exact: true })
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Remember through Shuffle", { exact: true })
       .waitFor();
     await guest.page
       .getByRole("button", { name: "Edit nickname", exact: true })
@@ -1619,7 +1653,10 @@ it.each([1440, 390])(
         });
       await next.getByRole("button", { name: /Create a Game/ }).click();
       await next.waitForURL("**/room/**");
-      await next.getByText("小 Moki! (you)", { exact: true }).waitFor();
+      await next
+        .getByRole("list", { name: "Player seats" })
+        .getByText("小 Moki!", { exact: true })
+        .waitFor();
     } finally {
       await guest.close();
     }
@@ -1698,7 +1735,10 @@ it("edits only your Lobby row, delivers live renames, preserves readiness and re
     await guest.page.getByRole("button", { name: /Join a Game/ }).click();
     await guest.page.getByPlaceholder("Enter game ID").fill(slug);
     await guest.page.getByRole("button", { name: "Join", exact: true }).click();
-    await guest.page.getByText("Moki (you)", { exact: true }).waitFor();
+    await guest.page
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Moki", { exact: true })
+      .waitFor();
     await host.page.getByText("Moki", { exact: true }).waitFor();
     for (const player of [host, guest]) {
       expect(
@@ -1710,9 +1750,14 @@ it("edits only your Lobby row, delivers live renames, preserves readiness and re
         await player.page.getByText(player.id, { exact: true }).count(),
       ).toBe(0);
     }
-    const ready = guest.page.getByRole("checkbox", { name: "I'm Ready" });
+    const ready = guest.page.getByRole("button", {
+      name: /^(I’m ready!|✓ Ready)$/,
+    });
     await ready.click();
-    await host.page.locator('[title="Ready"]').waitFor();
+    await host.page
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Ready", { exact: true })
+      .waitFor();
     await guest.page
       .getByRole("button", { name: "Edit nickname", exact: true })
       .click();
@@ -1727,12 +1772,15 @@ it("edits only your Lobby row, delivers live renames, preserves readiness and re
       .getByText(/already used in a Lobby/)
       .waitFor();
     expect(await input.inputValue()).toBe(" boppo ");
-    expect(await ready.isChecked()).toBe(true);
+    expect(await ready.getAttribute("aria-pressed")).toBe("true");
     expect(await host.page.getByText("Moki", { exact: true }).isVisible()).toBe(
       true,
     );
     expect(
-      await guest.page.getByText("Moki (you)", { exact: true }).isVisible(),
+      await guest.page
+        .getByRole("list", { name: "Player seats" })
+        .getByText("Moki", { exact: true })
+        .isVisible(),
     ).toBe(true);
     await guest.page.getByRole("button", { name: "Shuffle" }).click();
     await guest.page
@@ -1743,8 +1791,11 @@ it("edits only your Lobby row, delivers live renames, preserves readiness and re
     await input.fill(" 小 Zibble! ");
     await input.press("Enter");
     await host.page.getByText("小 Zibble!", { exact: true }).waitFor();
-    await guest.page.getByText("小 Zibble! (you)", { exact: true }).waitFor();
-    expect(await ready.isChecked()).toBe(true);
+    await guest.page
+      .getByRole("list", { name: "Player seats" })
+      .getByText("小 Zibble!", { exact: true })
+      .waitFor();
+    expect(await ready.getAttribute("aria-pressed")).toBe("true");
     await host.page
       .getByRole("button", { name: "Edit nickname", exact: true })
       .click();
@@ -1784,8 +1835,13 @@ it.each(["ready", "settings"])(
       const slug = host.page.url().split("/").pop()!;
       await guest.page.getByRole("button", { name: /Join a Game/ }).click();
       await guest.page.getByPlaceholder("Enter game ID").fill(slug);
-      await guest.page.getByRole("button", { name: "Join", exact: true }).click();
-      await guest.page.getByText("Moki (you)", { exact: true }).waitFor();
+      await guest.page
+        .getByRole("button", { name: "Join", exact: true })
+        .click();
+      await guest.page
+        .getByRole("list", { name: "Player seats" })
+        .getByText("Moki", { exact: true })
+        .waitFor();
       const target = operation === "ready" ? guest : host;
       const path =
         operation === "ready"
@@ -1802,15 +1858,20 @@ it.each(["ready", "settings"])(
         await route.fulfill({ response });
       });
       if (operation === "ready") {
-        await guest.page.getByRole("checkbox", { name: "I'm Ready" }).click();
-        await host.page.locator('[title="Ready"]').waitFor();
+        await guest.page.getByRole("button", { name: "I’m ready!" }).click();
+        await host.page
+          .getByRole("list", { name: "Player seats" })
+          .getByText("Ready", { exact: true })
+          .waitFor();
       } else {
-        await host.page.getByRole("combobox").selectOption("private");
-        await vi.waitFor(async () =>
-          expect(await guest.page.getByRole("combobox").inputValue()).toBe(
-            "private",
-          ),
-        );
+        await host.page
+          .getByRole("group", { name: "Visibility" })
+          .getByRole("radio", { name: "Private" })
+          .click();
+        await guest.page
+          .getByRole("group", { name: "Visibility" })
+          .getByText("Private (selected)", { exact: true })
+          .waitFor();
       }
       await target.page
         .getByRole("button", { name: "Edit nickname", exact: true })
@@ -1821,7 +1882,10 @@ it.each(["ready", "settings"])(
       await target.page
         .getByRole("button", { name: "Save", exact: true })
         .click();
-      await target.page.getByText("Zibble (you)", { exact: true }).waitFor();
+      await target.page
+        .getByRole("list", { name: "Player seats" })
+        .getByText("Zibble", { exact: true })
+        .waitFor();
       const completed = target.page.waitForResponse(
         (response) =>
           response.url().includes("/rooms/") &&
@@ -1833,12 +1897,14 @@ it.each(["ready", "settings"])(
       await target.page.waitForTimeout(50);
       expect(
         await target.page
-          .getByText("Zibble (you)", { exact: true })
+          .getByRole("list", { name: "Player seats" })
+          .getByText("Zibble", { exact: true })
           .isVisible(),
       ).toBe(true);
       expect(
         await target.page
-          .getByText(operation === "ready" ? "Moki (you)" : "Boppo (you)", {
+          .getByRole("list", { name: "Player seats" })
+          .getByText(operation === "ready" ? "Moki" : "Boppo", {
             exact: true,
           })
           .count(),
@@ -1858,7 +1924,10 @@ it("handles exhausted generated names across joined Lobbies and explains a confl
   try {
     await page.getByRole("button", { name: /Create a Game/ }).click();
     await page.waitForURL("**/room/**");
-    await page.getByText("Custom nickname (you)", { exact: true }).waitFor();
+    await page
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Custom nickname", { exact: true })
+      .waitFor();
     const profile = await (
       await page.request.get(`${server.url}/profile`, {
         headers: { "x-client-id": guest.id },
@@ -1928,13 +1997,15 @@ it("handles exhausted generated names across joined Lobbies and explains a confl
     expect(await input.inputValue()).toBe("moki");
     expect(
       await page
-        .getByText("Custom nickname (you)", { exact: true })
+        .getByRole("list", { name: "Player seats" })
+        .getByText("Custom nickname", { exact: true })
         .isVisible(),
     ).toBe(true);
     await input.fill("A custom replacement!");
     await input.press("Enter");
     await page
-      .getByText("A custom replacement! (you)", { exact: true })
+      .getByRole("list", { name: "Player seats" })
+      .getByText("A custom replacement!", { exact: true })
       .waitFor();
   } finally {
     await guest.close();
@@ -1969,7 +2040,10 @@ it.each([false, true])(
         .getByRole("textbox", { name: "Nickname", exact: true })
         .fill("Zibble");
       await page.getByRole("button", { name: "Save", exact: true }).click();
-      await page.getByText("Zibble (you)", { exact: true }).waitFor();
+      await page
+        .getByRole("list", { name: "Player seats" })
+        .getByText("Zibble", { exact: true })
+        .waitFor();
       // A pending modal intentionally blocks background Exit. Route departure
       // (e.g. browser navigation) must still invalidate the editing session.
       await page.evaluate(() => {
@@ -2027,10 +2101,18 @@ it.each(["before", "after"] as const)(
       const slug = host.page.url().split("/").pop()!;
       await guest.page.getByRole("button", { name: /Join a Game/ }).click();
       await guest.page.getByPlaceholder("Enter game ID").fill(slug);
-      await guest.page.getByRole("button", { name: "Join", exact: true }).click();
-      await guest.page.getByText("Moki (you)", { exact: true }).waitFor();
-      await guest.page.getByRole("checkbox", { name: "I'm Ready" }).click();
-      await host.page.locator('[title="Ready"]').waitFor();
+      await guest.page
+        .getByRole("button", { name: "Join", exact: true })
+        .click();
+      await guest.page
+        .getByRole("list", { name: "Player seats" })
+        .getByText("Moki", { exact: true })
+        .waitFor();
+      await guest.page.getByRole("button", { name: "I’m ready!" }).click();
+      await host.page
+        .getByRole("list", { name: "Player seats" })
+        .getByText("Ready", { exact: true })
+        .waitFor();
       await guest.page
         .getByRole("button", { name: "Edit nickname", exact: true })
         .click();
@@ -2115,7 +2197,10 @@ it("restores a browser nickname before joining a direct invite", async () => {
     await guest.page.goto(`http://localhost:4173/room/${slug}`);
     await guest.page.addStyleTag({ content: css });
     await guest.page.addScriptTag({ content: script });
-    await guest.page.getByText("Invite Moki! (you)", { exact: true }).waitFor();
+    await guest.page
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Invite Moki!", { exact: true })
+      .waitFor();
     await host.page.getByText("Invite Moki!", { exact: true }).waitFor();
     expect(
       await (
@@ -2156,7 +2241,9 @@ it("resolves a direct-invite capitalization conflict only after explicit confirm
     expect(await input.inputValue()).not.toBe("Moki");
     expect(await stored()).toBe("moki");
     expect(
-      await guest.page.getByText("I'm Ready", { exact: true }).count(),
+      await guest.page
+        .getByRole("button", { name: /^(I’m ready!|✓ Ready)$/ })
+        .count(),
     ).toBe(0);
     await guest.page
       .getByRole("button", { name: "Shuffle", exact: true })
@@ -2179,7 +2266,8 @@ it("resolves a direct-invite capitalization conflict only after explicit confirm
     await input.fill("  Invite guest!  ");
     await input.press("Enter");
     await guest.page
-      .getByText("Invite guest! (you)", { exact: true })
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Invite guest!", { exact: true })
       .waitFor();
     await host.page.getByText("Invite guest!", { exact: true }).waitFor();
     expect(await stored()).toBe("Invite guest!");
@@ -2199,9 +2287,7 @@ it("keeps the invite draft recoverable when a suggestion is taken, then reconcil
     // The homepage flow reaches the same pre-admission editor.
     await guest.page.getByRole("button", { name: /Join a Game/ }).click();
     await guest.page.getByPlaceholder("Enter game ID").fill(slug);
-    await guest.page
-      .getByRole("button", { name: "Join", exact: true })
-      .click();
+    await guest.page.getByRole("button", { name: "Join", exact: true }).click();
     const input = guest.page.getByRole("textbox", {
       name: "Nickname",
       exact: true,
@@ -2262,7 +2348,8 @@ it("keeps the invite draft recoverable when a suggestion is taken, then reconcil
     );
     await input.press("Enter");
     await guest.page
-      .getByText("Recovered guest (you)", { exact: true })
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Recovered guest", { exact: true })
       .waitFor();
     await host.page.getByText("Recovered guest", { exact: true }).waitFor();
     const joined = await (
@@ -2390,7 +2477,8 @@ it("allows a custom invite replacement when target and joined Lobbies exhaust ge
     await input.fill("My custom invite name");
     await input.press("Enter");
     await guest.page
-      .getByText("My custom invite name (you)", { exact: true })
+      .getByRole("list", { name: "Player seats" })
+      .getByText("My custom invite name", { exact: true })
       .waitFor();
     await host.page
       .getByText("My custom invite name", { exact: true })
@@ -2614,7 +2702,8 @@ it("recovers an ordinary admission when its response is lost", async () => {
     await guest.page.addStyleTag({ content: css });
     await guest.page.addScriptTag({ content: script });
     await guest.page
-      .getByText("Ordinary guest (you)", { exact: true })
+      .getByRole("list", { name: "Player seats" })
+      .getByText("Ordinary guest", { exact: true })
       .waitFor();
     expect(joins).toBe(1);
     await host.page.getByText("Ordinary guest", { exact: true }).waitFor();
@@ -2717,7 +2806,10 @@ async function lobby(
   });
   const slug = alice.page.url().split("/").pop()!;
   await alice.page.getByText("Discard piles", { exact: true }).waitFor();
-  await alice.page.locator('input[type="number"]').last().fill("2");
+  await alice.page
+    .getByRole("group", { name: "Discard piles" })
+    .getByRole("radio", { name: "2" })
+    .click();
   await bob.page.getByRole("button", { name: /Join a Game/ }).click();
   await bob.page.getByPlaceholder("Enter game ID").fill(slug);
   await bob.page.getByRole("button", { name: "Join", exact: true }).click();
@@ -2725,7 +2817,7 @@ async function lobby(
   await alice.page.getByText("Bob", { exact: true }).waitFor();
   await chat(alice.page, "From the Lobby");
   await bob.page.getByText("From the Lobby", { exact: true }).waitFor();
-  await bob.page.getByRole("checkbox").click();
+  await bob.page.getByRole("button", { name: "I’m ready!" }).click();
   await alice.page
     .getByRole("button", { name: "Start game", exact: true })
     .click();
@@ -2810,7 +2902,8 @@ it.each([1440, 390])(
         .getByRole("button", { name: "Save", exact: true })
         .click();
       await nextAlice
-        .getByText("Future Alice (you)", { exact: true })
+        .getByRole("list", { name: "Player seats" })
+        .getByText("Future Alice", { exact: true })
         .waitFor();
       await nextBob.getByText("Future Alice", { exact: true }).waitFor();
       expect(
@@ -2847,7 +2940,7 @@ it.each([1440, 390])(
           .locator("..")
           .innerText(),
       ).toBe("Alice: From the Lobby");
-      await nextBob.getByRole("checkbox", { name: "I'm Ready" }).click();
+      await nextBob.getByRole("button", { name: "I’m ready!" }).click();
       await nextAlice
         .getByRole("button", { name: "Start game", exact: true })
         .click();

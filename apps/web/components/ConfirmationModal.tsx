@@ -11,6 +11,8 @@ interface ConfirmationModalProps {
   onConfirm: () => void;
   onCancel: () => void;
   isDestructive?: boolean;
+  isPending?: boolean;
+  error?: string | null;
 }
 
 export function ConfirmationModal({
@@ -22,6 +24,8 @@ export function ConfirmationModal({
   onConfirm,
   onCancel,
   isDestructive = false,
+  isPending = false,
+  error,
 }: ConfirmationModalProps) {
   return (
     <Modal
@@ -31,9 +35,15 @@ export function ConfirmationModal({
       onConfirm={onConfirm}
       confirmText={confirmText}
       cancelText={cancelText}
+      busy={isPending}
     >
       <div className="space-y-4">
-        <p className="text-text-muted font-medium">{message}</p>
+        <p className="text-text-muted font-medium break-words">{message}</p>
+        {error && (
+          <p role="alert" className="break-words">
+            {error}
+          </p>
+        )}
         {isDestructive && (
           <p className="text-sm font-bold text-red-500 uppercase tracking-wider">
             Warning: This action cannot be undone.
@@ -43,4 +53,3 @@ export function ConfirmationModal({
     </Modal>
   );
 }
-

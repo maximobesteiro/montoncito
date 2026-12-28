@@ -1,0 +1,484 @@
+/* Pre-game only. Home and the Game room retain their own palettes. */
+.app-shell:has(.lobby-page) {
+  --paper: #fff3cc;
+  --ticket: #fff9e6;
+  --pink: #ffadca;
+  --ink: #22131b;
+  --print: var(--ink);
+  --vermilion: #ff4727;
+  --stub-ink: #22131b;
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-text-primary: var(--ink);
+  --color-text-muted: var(--ink);
+  --color-text-on-dark: #22131b;
+  --color-brutal-border: var(--print);
+  --color-brutal-shadow: var(--print);
+  --color-card: var(--ticket);
+  --color-muted: var(--paper);
+  --color-surface: color-mix(in srgb, var(--ink) 8%, var(--ticket));
+  --color-warning-bg: var(--paper);
+  --color-btn-primary: var(--pink);
+  --color-btn-primary-hover: #ffc9dc;
+  --color-btn-neutral: var(--pink);
+  --color-btn-neutral-hover: #ffc9dc;
+  --color-btn-disabled: #d3b8c2;
+  --width-brutal: 2px;
+  --color-dialog-primary-foreground: #22131b;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+}
+
+.dark .app-shell:has(.lobby-page) {
+  --paper: #48243b;
+  --ticket: #261423;
+  --ink: #fff3cc;
+  --print: #ffadca;
+  color-scheme: dark;
+}
+
+.app-shell:has(.lobby-page) > :is(header, footer) {
+  border: 0;
+}
+
+.app-shell:has(.lobby-page) .header-brand {
+  display: none;
+}
+
+.app-shell:has(.lobby-page) .header-controls {
+  width: 100%;
+  gap: 8px;
+}
+
+.header-controls > div:has(.lobby-back) {
+  flex: 1;
+  gap: 8px;
+}
+
+.lobby-back {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  margin-right: auto;
+  cursor: pointer;
+}
+
+.app-shell:has(.lobby-page) :focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.lobby-page {
+  flex: 1;
+  width: 100%;
+  font-family: var(--font-geist-sans), sans-serif;
+}
+
+.lobby-content {
+  width: min(100%, 1170px);
+  margin: auto;
+  padding: 24px 24px 36px;
+  display: grid;
+  gap: clamp(16px, 2vw, 26px);
+}
+
+.lobby-bill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 0 6px 6px 0;
+}
+
+.lobby-brand {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.lobby-brand img {
+  width: clamp(72px, 10vw, 128px);
+  height: auto;
+  flex: none;
+}
+
+.lobby-wordmark {
+  font:
+    400 clamp(30px, 5vw, 62px) / 1 Coiny,
+    sans-serif;
+  letter-spacing: -0.035em;
+  color: var(--print);
+  transform: rotate(-4deg);
+  text-shadow: 0.03em 0.035em var(--vermilion);
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.lobby-invitation {
+  width: min(42%, 360px);
+  min-width: 0;
+}
+
+.lobby-invite {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) 34%;
+  font-size: clamp(22px, 2.4vw, 30px);
+  transform: rotate(2deg);
+  letter-spacing: 0.04em;
+}
+
+.lobby-invite:enabled:is(:hover, :focus-visible) {
+  translate: none;
+  transform: rotate(0);
+  color: var(--ink);
+  background: var(--ticket);
+}
+
+.lobby-invite small {
+  display: block;
+  font:
+    700 14px var(--font-geist-sans),
+    sans-serif;
+  letter-spacing: 0;
+}
+
+.lobby-invite .home-ticket-label {
+  padding: 10px 16px;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+.lobby-invite .home-ticket-stub {
+  font-size: 16px;
+  letter-spacing: -0.025em;
+  padding: 8px;
+}
+
+.lobby-copy-feedback {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.lobby-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr) minmax(0, 0.95fr);
+  gap: clamp(16px, 2vw, 26px);
+  align-items: stretch;
+}
+
+.lobby-panel {
+  min-width: 0;
+  background: var(--ticket);
+  border: 2px solid var(--print);
+  box-shadow: 5px 5px var(--print);
+  padding: 20px;
+}
+
+.lobby-panel h2 {
+  font:
+    400 27px/1.1 Coiny,
+    sans-serif;
+  letter-spacing: -0.035em;
+  margin: -20px -20px 16px;
+  padding: 15px 20px 12px;
+  border-bottom: 2px solid var(--print);
+  background: var(--pink);
+  color: var(--stub-ink);
+}
+
+/* Playing-card seats from the approved E study; names remain fully readable. */
+.lobby-players {
+  display: flex;
+  flex-direction: column;
+}
+
+.lobby-seats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 3px 4px 5px 2px;
+  list-style: none;
+}
+
+.lobby-seat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 120px;
+  gap: 3px;
+  padding: 10px 6px;
+  border: 2px solid var(--print);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 4px 4px var(--print);
+  text-align: center;
+}
+
+.lobby-seat-mine {
+  background: var(--pink);
+  color: var(--stub-ink);
+  transform: rotate(-3deg);
+}
+
+.lobby-page .lobby-seat-mine :focus-visible {
+  outline-color: var(--stub-ink);
+}
+
+.lobby-seat-name {
+  width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.lobby-seat-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.lobby-seat small {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.lobby-seat-open {
+  background: transparent;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.lobby-seat-open strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.lobby-seat-edit {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.lobby-seat-remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.lobby-player-action {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.lobby-player-action p {
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-size: 15px;
+  padding-block: 8px;
+}
+
+.lobby-player-action button {
+  width: 100%;
+  min-height: 54px;
+  padding: 8px;
+  border: 2px solid var(--print);
+  box-shadow: 3px 3px var(--print);
+  background: var(--print);
+  color: var(--ticket);
+  font-size: 21px;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  cursor: pointer;
+}
+
+.lobby-player-action button[aria-pressed="true"] {
+  background: var(--pink);
+  color: var(--stub-ink);
+}
+
+.lobby-player-action button:disabled {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+  opacity: 0.65;
+  cursor: default;
+}
+
+/* Settings choices follow the approved study without dimming read-only guests. */
+.lobby-setting {
+  min-width: 0;
+}
+
+.lobby-setting legend {
+  font-weight: 750;
+  margin-bottom: 7px;
+}
+
+.lobby-choices {
+  display: flex;
+  border: 2px solid var(--print);
+}
+
+.lobby-choice {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+}
+
+.lobby-choice + .lobby-choice {
+  border-left: 2px solid var(--print);
+}
+
+.lobby-choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.lobby-choice > span:not(.sr-only) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 44px;
+}
+
+.lobby-choice[data-selected="true"],
+.lobby-choice:has(:checked) {
+  background: var(--print);
+  color: var(--ticket);
+}
+
+.lobby-choice:has(:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  z-index: 1;
+}
+
+.lobby-choice:has(input:enabled:not([aria-disabled="true"])):hover {
+  background: var(--pink);
+  color: var(--stub-ink);
+}
+
+.lobby-choice:has(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+
+.lobby-choice input:is(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+
+.lobby-choice:has(:disabled:not(:checked)) > span {
+  text-decoration: line-through;
+}
+
+/* The actual shared Chat, with all overrides bounded to the Lobby. */
+.lobby-chat {
+  height: 400px;
+  min-height: 320px;
+}
+
+.lobby-chat > div:first-child {
+  display: block;
+  margin-bottom: 0;
+}
+
+.lobby-chat [role="log"] {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  overflow-wrap: anywhere;
+  min-height: 0;
+}
+
+.lobby-chat [role="log"] .text-btn-primary {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.lobby-chat button {
+  padding-inline: 12px;
+  min-height: 44px;
+}
+
+.lobby-chat input {
+  min-height: 44px;
+}
+
+@media (max-width: 980px) {
+  .lobby-columns {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+  .lobby-chat {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 740px) {
+  .lobby-content {
+    max-width: 510px;
+    padding: 12px 18px 26px 14px;
+    gap: 22px;
+  }
+  .lobby-bill {
+    flex-direction: column;
+    gap: 16px;
+    padding: 0;
+  }
+  .lobby-brand {
+    width: 100%;
+    justify-content: center;
+  }
+  .lobby-brand img {
+    width: 66px;
+  }
+  .lobby-invitation {
+    width: 98%;
+  }
+  .lobby-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lobby-panel {
+    padding: 16px 12px;
+  }
+  .lobby-panel h2 {
+    margin: -16px -12px 12px;
+    padding: 12px;
+  }
+  .lobby-chat {
+    height: 320px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby-page *,
+  .app-shell:has(.lobby-page) header * {
+    transition: none;
+  }
+}
