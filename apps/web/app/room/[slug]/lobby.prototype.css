@@ -151,6 +151,21 @@
   width: 100%;
   justify-content: space-between;
 }
+.header-controls > div:has(.lobby-back) {
+  flex: 1;
+  gap: 8px;
+}
+.lobby-back {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  margin-right: auto;
+  cursor: pointer;
+}
+.lobby-back:hover svg {
+  translate: -3px 0;
+}
 .study .bill-logo {
   display: block;
   font:
@@ -654,6 +669,11 @@
   }
   .prototype-switcher:has(.composition) div {
     grid-row: 3;
+  }
+  .prototype-switcher:has(.composition):not(
+      :has([aria-label="Joker placement"])
+    ) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .study[data-top="ticket"] .title img {
     margin: 0 0 -22px;

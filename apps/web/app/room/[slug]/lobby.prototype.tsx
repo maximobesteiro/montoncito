@@ -72,13 +72,18 @@ export function LobbyPrototype() {
     Object.keys(variants).find((key) => key === query.get("variant")) ?? "A";
   const Layout =
     variant === "B" ? VariantB : variant === "C" ? VariantC : VariantA;
-  const joker = query.get("joker") || "host";
   const comparing = variant === "D" || variant === "E";
   const top = comparing ? query.get("top") || "original" : "original";
+  const joker = top === "brand" ? "host" : query.get("joker") || "host";
   const placement = comparing
     ? query.get("leave") || (top === "original" ? "inline" : "below")
     : "inline";
-  const leave = top === "ticket" && placement === "inline" ? "below" : placement;
+  const leave =
+    top !== "brand" && placement === "back"
+      ? "none"
+      : top === "ticket" && placement === "inline"
+        ? "below"
+        : placement;
   const host = query.get("role") !== "guest";
   const me = host ? 0 : 1;
   function change(key: string, value: string) {
@@ -131,9 +136,7 @@ export function LobbyPrototype() {
           : `Waiting for ${names[0]} to start`;
   const heading = (
     <div className="title">
-      {(joker === "host" || (top === "brand" && joker === "brand")) && (
-        <img src="/joker.svg" alt="" />
-      )}
+      {joker === "host" && <img src="/joker.svg" alt="" />}
       <div>
         <h1 className={top === "ticket" || top === "brand" ? "sr-only" : ""}>
           Lobby
@@ -143,7 +146,7 @@ export function LobbyPrototype() {
             className="bill-logo"
             href="/"
             onClick={(e) => {
-              if (leave === "none") {
+              if (leave === "none" || leave === "back") {
                 e.preventDefault();
                 exit();
               }
@@ -361,6 +364,28 @@ export function LobbyPrototype() {
   return (
     <>
       <HeaderIdentity>
+        {leave === "back" && (
+          <button
+            className="lobby-back"
+            title="Leave lobby and go home"
+            aria-label="Leave lobby and go home"
+            onClick={exit}
+          >
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 12H4m7-7-7 7 7 7" />
+            </svg>
+          </button>
+        )}
         <HeaderNickname nickname={names[me]!} onEdit={() => setEditing(true)} />
         {leave === "header" && (
           <button
@@ -438,18 +463,21 @@ export function LobbyPrototype() {
               <option value="below">Leave · Below</option>
               <option value="header">Leave · Header</option>
               <option value="none">Leave · None</option>
+              {top === "brand" && <option value="back">Back arrow</option>}
             </select>
           </span>
         )}
-        <select
-          aria-label="Joker placement"
-          value={joker}
-          onChange={(e) => change("joker", e.target.value)}
-        >
-          <option value="brand">Joker · Brand</option>
-          <option value="host">Joker · Host</option>
-          <option value="companion">Joker · Companion</option>
-        </select>
+        {top !== "brand" && (
+          <select
+            aria-label="Joker placement"
+            value={joker}
+            onChange={(e) => change("joker", e.target.value)}
+          >
+            <option value="brand">Joker · Brand</option>
+            <option value="host">Joker · Host</option>
+            <option value="companion">Joker · Companion</option>
+          </select>
+        )}
         <select
           aria-label="Your role"
           value={host ? "host" : "guest"}
