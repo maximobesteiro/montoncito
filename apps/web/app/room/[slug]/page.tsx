@@ -69,6 +69,11 @@ export default function WaitingRoomPage() {
   const [casualUnavailable, setCasualUnavailable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const leavePending = useRef(false);
+  const [copyResult, setCopyResult] = useState<"success" | "failure" | null>(
+    null,
+  );
   const [kickingPlayerId, setKickingPlayerId] = useState<string | null>(null);
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -138,7 +143,6 @@ export default function WaitingRoomPage() {
     room && isHost && room.players.length >= 2 && allNonHostReady,
   );
 
-  const roomTitle = `Room #${(room?.slug ?? sanitizedSlug).slice(-4)}`;
   const canEditNickname = Boolean(
     admitted &&
       !loading &&
@@ -694,15 +698,23 @@ export default function WaitingRoomPage() {
   };
 
   const copyInvite = async () => {
+    setCopyResult(null);
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      const invitation = new URL(
+        `/room/${encodeURIComponent(room?.slug ?? sanitizedSlug)}`,
+        window.location.origin,
+      );
+      await navigator.clipboard.writeText(invitation.href);
+      setCopyResult("success");
     } catch {
-      // no-op
+      setCopyResult("failure");
     }
   };
 
   const leaveRoom = async () => {
-    if (!clientId || !room) return;
+    if (!clientId || !room || leavePending.current) return;
+    leavePending.current = true;
+    setLeaving(true);
     endNicknameEditing();
     const session = nicknameSession.current;
     try {
@@ -710,20 +722,26 @@ export default function WaitingRoomPage() {
         method: "POST",
         clientId,
       });
+      if (nicknameSession.current !== session) return;
       if (casualEntry) forgetCasualEntry(casualEntry.id);
+      getSocketClient().disconnect();
       router.push("/");
     } catch (e) {
-      if (nicknameSession.current === session) setNicknameUnavailable(false);
+      if (nicknameSession.current !== session) return;
+      setNicknameUnavailable(false);
       showToast(
         e instanceof Error ? e.message : "Failed to leave room",
         "error",
       );
+      leavePending.current = false;
+      setLeaving(false);
     } finally {
-      setIsLeaveModalOpen(false);
+      if (nicknameSession.current === session) setIsLeaveModalOpen(false);
     }
   };
 
   const handleExitClick = () => {
+    if (leavePending.current) return;
     if (!admitted) {
       router.push("/");
       return;
@@ -737,14 +755,44 @@ export default function WaitingRoomPage() {
     }
   };
 
-  const sendChatMessage = useCallback((text: string) => {
-    const sock = getSocketClient();
-    sock.sendChat(text);
-  }, []);
+  const sendChatMessage = useCallback(
+    (text: string) => {
+      const sock = getSocketClient();
+      if (!sock.isConnected) {
+        showToast(
+          "Reconnect before sending. Your message is kept for retry.",
+          "warning",
+        );
+        return false;
+      }
+      sock.sendChat(text);
+    },
+    [showToast],
+  );
 
   return (
-    <div className="min-h-screen p-4 sm:p-8 bg-muted">
+    <div className="lobby-page">
       <HeaderIdentity>
+        <button
+          type="button"
+          className="lobby-back"
+          aria-label="Return Home"
+          title="Exit room"
+          disabled={leaving}
+          onClick={handleExitClick}
+        >
+          <svg
+            aria-hidden="true"
+            width="25"
+            height="25"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+          >
+            <path d="m12 4-8 8 8 8M4 12h17" />
+          </svg>
+        </button>
         {loading ? (
           <span role="status" className="truncate text-sm text-text-muted">
             Loading nickname...
@@ -789,56 +837,74 @@ export default function WaitingRoomPage() {
           </p>
         </NicknameModal>
       )}
-      <div className="max-w-6xl mx-auto space-y-4">
-        <div className="brutal-border p-6 bg-card brutal-shadow relative">
-          <button
-            onClick={handleExitClick}
-            className="absolute top-2 right-2 brutal-border w-8 h-8 flex items-center justify-center bg-card hover:bg-warning-bg transition-colors font-bold text-lg cursor-pointer"
-            title="Exit room"
-          >
-            ×
-          </button>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pr-10">
-            <div>
-              <h1 className="text-4xl font-bold">{roomTitle}</h1>
-              <p className="text-text-muted font-semibold">
-                Invite code:{" "}
-                <span className="font-mono">{room?.slug ?? sanitizedSlug}</span>
-              </p>
-            </div>
+      <div className="lobby-content">
+        <h1 className="sr-only">Lobby</h1>
+        <div className="lobby-bill">
+          <div className="lobby-brand">
+            {/* Existing decorative artwork, not a second navigation control. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/joker.svg" alt="" width="128" height="128" />
             <button
-              onClick={copyInvite}
-              className="brutal-button bg-btn-neutral text-text-on-dark hover:bg-btn-neutral-hover"
+              type="button"
+              onClick={handleExitClick}
+              disabled={leaving}
+              aria-label="Montoncito: return Home"
+              className="lobby-wordmark"
             >
-              Copy invite link
+              Montoncito
             </button>
           </div>
-
-          {error && (
-            <div className="mt-4 brutal-border bg-warning-bg p-3">
-              <p className="font-bold">Error</p>
-              <p className="text-sm">{error}</p>
-              {!admitted && !needsNickname && (
-                <button
-                  className="brutal-button mt-2 bg-card"
-                  disabled={loading}
-                  onClick={() => {
-                    if (casualUnavailable) {
-                      startFreshCasualEntry();
-                      router.push("/");
-                    } else setAdmissionAttempt((attempt) => attempt + 1);
-                  }}
-                >
-                  {casualUnavailable
-                    ? "Find another game"
-                    : casualEntry || entryLookupFailed
-                      ? "Retry entry"
-                      : "Retry admission"}
-                </button>
-              )}
-            </div>
-          )}
+          <div className="lobby-invitation">
+            <button
+              type="button"
+              onClick={copyInvite}
+              className="home-ticket lobby-invite"
+              aria-label={`Copy invite link. Invite code: ${room?.slug ?? sanitizedSlug}`}
+            >
+              <span className="home-ticket-label">
+                <small>Invite code</small>
+                {room?.slug ?? sanitizedSlug}
+              </span>
+              <span className="home-ticket-stub" aria-hidden="true">
+                Copy invite
+              </span>
+            </button>
+            {copyResult && (
+              <p
+                role={copyResult === "failure" ? "alert" : "status"}
+                className="lobby-copy-feedback"
+              >
+                {copyResult === "success"
+                  ? "Invitation copied."
+                  : "Couldn't copy the invitation. Try again, or share the code above."}
+              </p>
+            )}
+          </div>
         </div>
+        {error && (
+          <div role="alert" className="brutal-border bg-warning-bg p-3">
+            <p className="font-bold">Error</p>
+            <p className="text-sm">{error}</p>
+            {!admitted && !needsNickname && (
+              <button
+                className="brutal-button mt-2 bg-card"
+                disabled={loading}
+                onClick={() => {
+                  if (casualUnavailable) {
+                    startFreshCasualEntry();
+                    router.push("/");
+                  } else setAdmissionAttempt((attempt) => attempt + 1);
+                }}
+              >
+                {casualUnavailable
+                  ? "Find another game"
+                  : casualEntry || entryLookupFailed
+                    ? "Retry entry"
+                    : "Retry admission"}
+              </button>
+            )}
+          </div>
+        )}
 
         {needsNickname && admissionProfile && room && (
           <NicknameModal
@@ -873,8 +939,8 @@ export default function WaitingRoomPage() {
             )}
           </NicknameModal>
         )}
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-10 gap-4">
-          <div className="xl:col-span-3 brutal-border p-6 bg-card brutal-shadow">
+        <div className="lobby-columns">
+          <div className="lobby-panel lobby-players">
             <h2 className="text-2xl font-bold mb-3">Players</h2>
 
             {loading && (
@@ -963,12 +1029,13 @@ export default function WaitingRoomPage() {
             isOpen={isLeaveModalOpen}
             title="Leave Room"
             message="Other players are waiting. Are you sure you want to leave?"
-            confirmText="Leave"
+            confirmText={leaving ? "Leaving…" : "Leave"}
+            isPending={leaving}
             onConfirm={() => void leaveRoom()}
             onCancel={() => setIsLeaveModalOpen(false)}
           />
 
-          <div className="xl:col-span-4 brutal-border p-6 bg-card brutal-shadow space-y-4">
+          <div className="lobby-panel lobby-settings space-y-4">
             <h2 className="text-2xl font-bold">Game settings</h2>
 
             {!room && !loading && (
@@ -1086,7 +1153,7 @@ export default function WaitingRoomPage() {
               messages={chatMessages}
               currentPlayerId={clientId}
               onSendMessage={sendChatMessage}
-              className="lg:col-span-2 xl:col-span-3"
+              className="lobby-panel lobby-chat"
             />
           )}
         </div>

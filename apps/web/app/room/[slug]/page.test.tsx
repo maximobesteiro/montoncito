@@ -17,6 +17,8 @@ const harness = vi.hoisted(() => ({
   apiFetch: vi.fn(),
   router: { push: vi.fn(), replace: vi.fn() },
   showToast: vi.fn(),
+  sendChat: vi.fn(),
+  connected: true,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -42,7 +44,10 @@ vi.mock("@/lib/socket-client", () => ({
         harness.handler = undefined;
       };
     },
-    sendChat: vi.fn(),
+    sendChat: harness.sendChat,
+    get isConnected() {
+      return harness.connected;
+    },
   }),
 }));
 vi.mock("@/components/ToastProvider", () => ({
@@ -86,7 +91,9 @@ beforeEach(() => {
     }),
   );
   localStorage.clear();
+  sessionStorage.clear();
   vi.clearAllMocks();
+  harness.connected = true;
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -154,6 +161,38 @@ function mountLobby() {
     </ThemeProvider>,
   );
 }
+
+it("offers one accessible Lobby brand and a full-code ticket that reports copy failure and retry success", async () => {
+  const writeText = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("denied"))
+    .mockResolvedValue(undefined);
+  Object.assign(navigator, { clipboard: { writeText } });
+  mountLobby();
+  await screen.findByRole("button", { name: "Edit nickname: Alice" });
+  expect(screen.getByRole("heading", { name: "Lobby", level: 1 })).toBeTruthy();
+  expect(screen.queryByText("Room #room")).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Montoncito: return Home" }),
+  ).toBeTruthy();
+  const ticket = screen.getByRole("button", {
+    name: /Copy invite link.*sample-room/,
+  });
+  fireEvent.click(ticket);
+  expect(await screen.findByRole("alert")).toHaveProperty(
+    "textContent",
+    expect.stringContaining("Couldn't copy"),
+  );
+  fireEvent.click(ticket);
+  await waitFor(() =>
+    expect(screen.getByRole("status").textContent).toContain(
+      "Invitation copied",
+    ),
+  );
+  expect(writeText).toHaveBeenLastCalledWith(
+    `${window.location.origin}/room/sample-room`,
+  );
+});
 
 it("opens one modal from the host header and current-player row, not an inline editor", async () => {
   mountLobby();
@@ -437,6 +476,128 @@ it("allows a fresh editor after departure fails without reopening the discarded 
     (screen.getByRole("textbox", { name: "Nickname" }) as HTMLInputElement)
       .value,
   ).toBe("Alice");
+});
+
+it.each(["Return Home", "Montoncito: return Home"])(
+  "%s returns Home before admission without a departure request",
+  async (name) => {
+    harness.apiFetch.mockRejectedValueOnce(new Error("Offline"));
+    mountLobby();
+    await screen.findByRole("button", { name: "Retry nickname" });
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(harness.router.push).toHaveBeenCalledWith("/");
+    expect(
+      harness.apiFetch.mock.calls.some(([url]) => url.endsWith("/leave")),
+    ).toBe(false);
+  },
+);
+
+it.each(["Return Home", "Montoncito: return Home"])(
+  "%s confirms with others, permits cancel and failure retry, and cleans up Casual membership only after success",
+  async (name) => {
+    sessionStorage.setItem(
+      "montoncito:casual-destination:player-1",
+      JSON.stringify({ id: lobby.id, slug: lobby.slug }),
+    );
+    lobby.players.push({
+      id: "player-2",
+      displayName: "Bob",
+      isOwner: false,
+      isReady: false,
+    });
+    mountLobby();
+    await screen.findByRole("button", { name: "Edit nickname: Alice" });
+    const leaveCalls = () =>
+      harness.apiFetch.mock.calls.filter(([url]) => url.endsWith("/leave"));
+    const exit = screen.getByRole("button", { name });
+    fireEvent.click(exit);
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "Leave Room" })).getByRole(
+        "button",
+        { name: "Cancel" },
+      ),
+    );
+    expect(leaveCalls()).toHaveLength(0);
+    const api = harness.apiFetch.getMockImplementation()!;
+    const pending = deferred<unknown>();
+    harness.apiFetch.mockImplementation((url, options) =>
+      url.endsWith("/leave") ? pending.promise : api(url, options),
+    );
+    fireEvent.click(exit);
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    fireEvent.click(exit);
+    expect(leaveCalls()).toHaveLength(1);
+    expect(
+      screen.getByRole("button", { name: "Leaving…" }).hasAttribute("disabled"),
+    ).toBe(true);
+    expect(harness.router.push).not.toHaveBeenCalled();
+    expect(
+      sessionStorage.getItem("montoncito:casual-destination:player-1"),
+    ).not.toBeNull();
+    await act(async () => pending.reject(new Error("Couldn't leave")));
+    expect(harness.showToast).toHaveBeenCalledWith("Couldn't leave", "error");
+    expect(harness.router.push).not.toHaveBeenCalled();
+    harness.apiFetch.mockImplementation(api);
+    fireEvent.click(exit);
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    await waitFor(() => expect(harness.router.push).toHaveBeenCalledWith("/"));
+    expect(
+      sessionStorage.getItem("montoncito:casual-destination:player-1"),
+    ).toBeNull();
+    expect(harness.disconnect).toHaveBeenCalled();
+  },
+);
+
+it("ignores a departure response after match navigation", async () => {
+  mountLobby();
+  await screen.findByRole("button", { name: "Edit nickname: Alice" });
+  const pending = deferred<unknown>();
+  harness.apiFetch.mockReturnValue(pending.promise);
+  fireEvent.click(screen.getByRole("button", { name: "Return Home" }));
+  act(() => harness.handler?.({ type: "GAME_STARTED", roomId: lobby.id }));
+  await act(async () => pending.resolve({}));
+  expect(harness.router.push.mock.calls).toEqual([[`/game/${lobby.id}`]]);
+});
+
+it.each(["Return Home", "Montoncito: return Home"])(
+  "%s immediately leaves a solo Lobby once before navigating Home",
+  async (name) => {
+    mountLobby();
+    await screen.findByRole("button", { name: "Edit nickname: Alice" });
+    const pending = deferred<unknown>();
+    harness.apiFetch.mockReturnValue(pending.promise);
+    const exit = screen.getByRole("button", { name });
+    fireEvent.click(exit);
+    fireEvent.click(exit);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      harness.apiFetch.mock.calls.filter(([url]) => url.endsWith("/leave")),
+    ).toHaveLength(1);
+    expect(harness.router.push).not.toHaveBeenCalled();
+    await act(async () => pending.resolve({}));
+    expect(harness.router.push).toHaveBeenCalledWith("/");
+  },
+);
+
+it("retains a Chat draft while disconnected and sends it after reconnection", async () => {
+  mountLobby();
+  await screen.findByRole("textbox", { name: "Chat message" });
+  harness.connected = false;
+  const input = screen.getByRole("textbox", {
+    name: "Chat message",
+  }) as HTMLInputElement;
+  fireEvent.change(input, { target: { value: "Hello again" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(input.value).toBe("Hello again");
+  expect(harness.sendChat).not.toHaveBeenCalled();
+  expect(harness.showToast).toHaveBeenCalledWith(
+    expect.stringContaining("Reconnect"),
+    "warning",
+  );
+  harness.connected = true;
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(harness.sendChat).toHaveBeenCalledWith("Hello again");
+  expect(input.value).toBe("");
 });
 
 it("preserves the admission-conflict step without a competing header or row editor", async () => {

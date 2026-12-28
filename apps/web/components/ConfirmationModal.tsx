@@ -11,6 +11,7 @@ interface ConfirmationModalProps {
   onConfirm: () => void;
   onCancel: () => void;
   isDestructive?: boolean;
+  isPending?: boolean;
 }
 
 export function ConfirmationModal({
@@ -22,6 +23,7 @@ export function ConfirmationModal({
   onConfirm,
   onCancel,
   isDestructive = false,
+  isPending = false,
 }: ConfirmationModalProps) {
   return (
     <Modal
@@ -31,6 +33,7 @@ export function ConfirmationModal({
       onConfirm={onConfirm}
       confirmText={confirmText}
       cancelText={cancelText}
+      busy={isPending}
     >
       <div className="space-y-4">
         <p className="text-text-muted font-medium">{message}</p>
@@ -43,4 +46,3 @@ export function ConfirmationModal({
     </Modal>
   );
 }
-
