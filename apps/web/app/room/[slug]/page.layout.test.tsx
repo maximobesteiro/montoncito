@@ -103,6 +103,11 @@ async function mountLobby(
   const joins: unknown[] = [];
   const profileWrites: string[] = [];
   const readyWrites: boolean[] = [];
+  let settings = {
+    visibility: "public",
+    maxPlayers: options.capacity ?? 4,
+    gameConfig: { discardPiles: 3 },
+  };
   await page.route("https://lobby.test/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -141,6 +146,8 @@ async function mountLobby(
       });
     }
     if (path.endsWith("/ready")) readyWrites.push(request.postDataJSON().ready);
+    if (path === "/rooms/room-1" && request.method() === "PATCH")
+      settings = { ...settings, ...request.postDataJSON() };
     if (path.startsWith("/rooms/"))
       return route.fulfill({
         json: {
@@ -148,8 +155,7 @@ async function mountLobby(
           slug: options.code ?? "sample-room",
           ownerId: options.admission || options.guest ? "host" : clientId,
           status: "open",
-          visibility: "public",
-          maxPlayers: options.capacity ?? 4,
+          ...settings,
           players: [
             {
               id: options.admission || options.guest ? "host" : clientId,
@@ -177,7 +183,6 @@ async function mountLobby(
               }),
             ),
           ],
-          gameConfig: { discardPiles: 3 },
           createdAt: "2026-10-19",
           wsJoinToken: "token",
         },
@@ -198,6 +203,96 @@ async function mountLobby(
       .waitFor();
   return { joins, profileWrites, readyWrites };
 }
+
+it.each(["light", "dark"] as const)(
+  "keeps settings legible, touch-sized and keyboard-operable at 320px in %s",
+  async (colorScheme) => {
+    const page = await browser.newPage({
+      viewport: { width: 320, height: 900 },
+      colorScheme,
+      hasTouch: true,
+    });
+    page.setDefaultTimeout(3000);
+    try {
+      await mountLobby(page);
+      const visibility = page.getByRole("group", { name: "Visibility" });
+      const publicChoice = visibility.getByRole("radio", {
+        name: "Public",
+        exact: true,
+      });
+      await publicChoice.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect
+        .poll(() =>
+          visibility.getByRole("radio", { name: "Private" }).isChecked(),
+        )
+        .toBe(true);
+      expect(
+        await visibility
+          .getByRole("radio", { name: "Private" })
+          .evaluate((el) => el === document.activeElement),
+      ).toBe(true);
+      for (const radio of await page.getByRole("radio").all()) {
+        const box = await radio.boundingBox();
+        expect(box!.height).toBeGreaterThanOrEqual(44);
+        expect(box!.width).toBeGreaterThanOrEqual(44);
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+      }
+      const selected = visibility.getByRole("radio", { name: "Private" });
+      expect(
+        await selected.evaluate((el) => {
+          const style = getComputedStyle(el.parentElement!);
+          return { outline: style.outlineStyle, width: style.outlineWidth };
+        }),
+      ).toEqual({ outline: "solid", width: "3px" });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(320);
+    } finally {
+      await page.close();
+    }
+  },
+);
+
+it.each(["light", "dark"] as const)(
+  "renders full-contrast read-only guest settings at 320px in %s",
+  async (colorScheme) => {
+    const page = await browser.newPage({
+      viewport: { width: 320, height: 900 },
+      colorScheme,
+    });
+    try {
+      await mountLobby(page, { guest: true });
+      const visibility = page.getByRole("group", { name: "Visibility" });
+      expect(await visibility.getByRole("radio").count()).toBe(0);
+      const choice = visibility.getByText("Public (selected)", { exact: true });
+      await choice.waitFor();
+      expect(
+        await choice.evaluate((el) => {
+          const style = getComputedStyle(el);
+          return {
+            opacity: style.opacity,
+            color: style.color,
+            background: style.backgroundColor,
+          };
+        }),
+      ).toEqual({
+        opacity: "1",
+        color:
+          colorScheme === "light" ? "rgb(255, 249, 230)" : "rgb(38, 20, 35)",
+        background:
+          colorScheme === "light" ? "rgb(34, 19, 27)" : "rgb(255, 173, 202)",
+      });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(320);
+      await page.getByRole("button", { name: "I’m ready!" }).waitFor();
+    } finally {
+      await page.close();
+    }
+  },
+);
 
 it.each([320, 360, 390, 768])(
   "keeps Lobby identity and theme in one bounded header row at %ipx with full-name access",

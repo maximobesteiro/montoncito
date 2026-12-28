@@ -18,6 +18,7 @@ import {
   type GuestProfile,
 } from "@/lib/guest-profile";
 import { NicknameModal } from "@/components/NicknameModal";
+import { LobbySettingChoices } from "./LobbySettingChoices";
 import {
   HeaderIdentity,
   HeaderNickname,
@@ -68,6 +69,7 @@ export default function WaitingRoomPage() {
   const [error, setError] = useState<string | null>(null);
   const [casualUnavailable, setCasualUnavailable] = useState(false);
   const [saving, setSaving] = useState(false);
+  const settingsPending = useRef(false);
   const [starting, setStarting] = useState(false);
   const startRequest = useRef(false);
   const [readyPending, setReadyPending] = useState(false);
@@ -620,9 +622,30 @@ export default function WaitingRoomPage() {
       gameConfig?: Partial<RoomView["gameConfig"]>;
     },
   ) => {
-    if (!clientId || !room) return;
+    if (
+      !clientId ||
+      !room ||
+      !admitted ||
+      !isHost ||
+      room.status !== "open" ||
+      starting ||
+      leaving ||
+      settingsPending.current ||
+      (patch.maxPlayers !== undefined && patch.maxPlayers < room.players.length)
+    )
+      return;
+    settingsPending.current = true;
     setSaving(true);
     setError(null);
+    const rememberSettings = (updated: RoomView) => {
+      if (updated.status === "open" && updated.ownerId === clientId) {
+        saveRoomSettings(sanitizedSlug, {
+          visibility: updated.visibility,
+          maxPlayers: updated.maxPlayers,
+          discardPiles: updated.gameConfig.discardPiles,
+        });
+      }
+    };
     try {
       const revision = liveRoomRevision.current;
       const updated = await apiFetch<RoomView>(`/rooms/${room.id}`, {
@@ -632,18 +655,26 @@ export default function WaitingRoomPage() {
       });
       if (revision === liveRoomRevision.current) setRoom(updated);
 
-      const canPersist =
-        updated.status === "open" && updated.ownerId === clientId;
-      if (canPersist) {
-        saveRoomSettings(sanitizedSlug, {
-          visibility: updated.visibility,
-          maxPlayers: updated.maxPlayers,
-          discardPiles: updated.gameConfig.discardPiles,
-        });
-      }
+      rememberSettings(updated);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to save");
+      if (e instanceof ApiHttpError) {
+        setError(`${e.message} Review the current settings and try again.`);
+      } else {
+        // A lost response may follow a committed PATCH. Read before inviting retry.
+        try {
+          const current = await refetchRoom();
+          if (current) rememberSettings(current);
+          setError(
+            "The save response was lost. Review the current settings before trying again.",
+          );
+        } catch {
+          setError(
+            "Couldn't confirm the settings. Reconnect and try again to request the choice you want.",
+          );
+        }
+      }
     } finally {
+      settingsPending.current = false;
       setSaving(false);
     }
   };
@@ -1171,54 +1202,53 @@ export default function WaitingRoomPage() {
 
             {room && admitted && (
               <>
-                <div className="space-y-2">
-                  <label className="block font-bold">Visibility</label>
-                  <select
-                    value={room.visibility}
-                    disabled={!isHost || saving || room.status !== "open"}
-                    onChange={(e) =>
-                      void patchRoom({
-                        visibility: e.target.value as RoomView["visibility"],
-                      })
-                    }
-                    className="w-full brutal-border px-3 py-2 bg-card"
-                  >
-                    <option value="public">public</option>
-                    <option value="private">private</option>
-                  </select>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block font-bold">Max players</label>
-                  <input
-                    type="number"
-                    min={2}
-                    max={4}
-                    value={room.maxPlayers}
-                    disabled={!isHost || saving || room.status !== "open"}
-                    onChange={(e) =>
-                      void patchRoom({ maxPlayers: Number(e.target.value) })
-                    }
-                    className="w-full brutal-border px-3 py-2 bg-card"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block font-bold">Discard piles</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={4}
-                    value={room.gameConfig.discardPiles}
-                    disabled={!isHost || saving || room.status !== "open"}
-                    onChange={(e) =>
-                      void patchRoom({
-                        gameConfig: { discardPiles: Number(e.target.value) },
-                      })
-                    }
-                    className="w-full brutal-border px-3 py-2 bg-card"
-                  />
-                </div>
+                <LobbySettingChoices<RoomView["visibility"]>
+                  label="Visibility"
+                  name="visibility"
+                  options={["public", "private"]}
+                  value={room.visibility}
+                  format={(value) =>
+                    value === "public" ? "Public" : "Private"
+                  }
+                  readOnly={!isHost || room.status !== "open"}
+                  busy={saving || starting || leaving}
+                  onChange={(visibility) => void patchRoom({ visibility })}
+                />
+                <LobbySettingChoices
+                  label="Max players"
+                  name="maxPlayers"
+                  options={[2, 3, 4]}
+                  value={room.maxPlayers}
+                  readOnly={!isHost || room.status !== "open"}
+                  busy={saving || starting || leaving}
+                  unavailable={(value) => value < room.players.length}
+                  onChange={(maxPlayers) => void patchRoom({ maxPlayers })}
+                />
+                {isHost && room.players.length > 2 && (
+                  <p className="text-sm">
+                    Capacity cannot be below {room.players.length} seated
+                    players.
+                  </p>
+                )}
+                <LobbySettingChoices
+                  label="Discard piles"
+                  name="discardPiles"
+                  options={[1, 2, 3, 4]}
+                  value={room.gameConfig.discardPiles}
+                  readOnly={!isHost || room.status !== "open"}
+                  busy={saving || starting || leaving}
+                  onChange={(discardPiles) =>
+                    void patchRoom({ gameConfig: { discardPiles } })
+                  }
+                />
+                {saving && (
+                  <p role="status" className="text-sm">
+                    Saving settings…
+                  </p>
+                )}
+                {!isHost && (
+                  <p className="text-sm">Only the host can change settings.</p>
+                )}
               </>
             )}
           </div>

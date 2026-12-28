@@ -51,6 +51,13 @@ Home is the Guest's entry point. The pre-game Lobby begins after entry. The [cho
 - Start game is disabled until at least two players are present and every non-host is ready; unfilled seats never block it. Starting is explicit and host-only, with duplicate-request protection, pending/rejection feedback and the existing confirmed Game room navigation. Settings and Chat keep their own boundaries and remain usable. There is no automatic start or rule/protocol change.
 - Rendered Lobby and Chromium fixture checks cover live roster/capacity/readiness, host and guest actions, removal, Nickname preservation, full long names, two-across geometry, Light/Dark/System, narrow touch and desktop keyboard use. Browser emulation does not establish physical-device touch comfort.
 
+#### Lobby settings choices (#130)
+
+- Use three labeled, single-choice rows matching the approved study: **Visibility** (Public/Private), **Max players** (2–4) and **Discard piles** (1–4). Give every segment a 44px minimum hit height, a strong outline and a full-contrast inverted selected value in both themes. Keep the existing sans serif for labels and choices.
+- An admitted host in an open Lobby edits with native radio groups: Tab enters each group, arrow keys move between valid choices and Space selects. Visible focus surrounds the whole segment. Capacity below occupancy is unavailable and explained beside the choices.
+- Show guests and closed Lobbies the same legible choices as read-only text, not faded disabled inputs. Identify the confirmed selection in screen-reader text and explain that only the host can change settings. Live room updates replace the confirmed selections without changing readiness.
+- Keep server-confirmed values while saving and announce pending feedback. Pending choices retain focus but cannot submit another request. Rejections retain current values and explain retry; a lost response triggers an authoritative read before presenting current settings for review. Preserve remembered host settings and Casual Game's server-owned entry settings, with no new transport contracts.
+
 #### Guest entry and Nickname
 
 - The homepage shows the confirmed Nickname in the shared header, not in a separate `Playing as` card above the game menu. New guests receive a short invented nickname and can enter without completing a naming form. This header change leaves the homepage menu hierarchy unchanged.

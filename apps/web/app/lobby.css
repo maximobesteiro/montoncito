@@ -324,6 +324,80 @@
   cursor: default;
 }
 
+/* Settings choices follow the approved study without dimming read-only guests. */
+.lobby-setting {
+  min-width: 0;
+}
+
+.lobby-setting legend {
+  font-weight: 750;
+  margin-bottom: 7px;
+}
+
+.lobby-choices {
+  display: flex;
+  border: 2px solid var(--print);
+}
+
+.lobby-choice {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+}
+
+.lobby-choice + .lobby-choice {
+  border-left: 2px solid var(--print);
+}
+
+.lobby-choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.lobby-choice > span:not(.sr-only) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 44px;
+}
+
+.lobby-choice[data-selected="true"],
+.lobby-choice:has(:checked) {
+  background: var(--print);
+  color: var(--ticket);
+}
+
+.lobby-choice:has(:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  z-index: 1;
+}
+
+.lobby-choice:has(input:enabled:not([aria-disabled="true"])):hover {
+  background: var(--pink);
+  color: var(--stub-ink);
+}
+
+.lobby-choice:has(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+
+.lobby-choice input:is(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+
+.lobby-choice:has(:disabled:not(:checked)) > span {
+  text-decoration: line-through;
+}
+
 /* The actual shared Chat, with all overrides bounded to the Lobby. */
 .lobby-chat {
   height: 400px;

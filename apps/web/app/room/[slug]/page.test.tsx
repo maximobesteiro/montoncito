@@ -30,10 +30,6 @@ vi.mock("@/lib/api", async (original) => ({
   getOrCreateClientId: () => "player-1",
   apiFetch: harness.apiFetch,
 }));
-vi.mock("@/lib/room-settings-storage", () => ({
-  getRoomSettings: () => null,
-  saveRoomSettings: vi.fn(),
-}));
 vi.mock("@/lib/socket-client", () => ({
   getSocketClient: () => ({
     connect: harness.connect,
@@ -60,6 +56,7 @@ import { ApiHttpError } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import type { GuestProfile } from "@/lib/guest-profile";
+import { saveRoomSettings } from "@/lib/room-settings-storage";
 
 let profile: GuestProfile;
 let lobby: {
@@ -418,6 +415,304 @@ it("removes the confirmed target after success and keeps the remaining seats ava
     (screen.getByRole("button", { name: "Start game" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
+});
+
+it("offers labeled single choices and saves only server-confirmed settings without overlapping requests", async () => {
+  let confirm: (value: typeof lobby) => void = () => {};
+  const original = harness.apiFetch.getMockImplementation()!;
+  harness.apiFetch.mockImplementation((url, options) => {
+    if (url === "/rooms/room-1" && options?.method === "PATCH")
+      return new Promise((resolve) => {
+        confirm = resolve;
+      });
+    return original(url, options);
+  });
+  mountLobby();
+  const visibility = within(
+    await screen.findByRole("group", { name: "Visibility" }),
+  );
+  expect(
+    (visibility.getByRole("radio", { name: "Public" }) as HTMLInputElement)
+      .checked,
+  ).toBe(true);
+  fireEvent.click(visibility.getByRole("radio", { name: "Private" }));
+  expect(harness.apiFetch).toHaveBeenCalledWith(
+    "/rooms/room-1",
+    expect.objectContaining({
+      method: "PATCH",
+      body: JSON.stringify({ visibility: "private" }),
+    }),
+  );
+  expect(
+    (visibility.getByRole("radio", { name: "Public" }) as HTMLInputElement)
+      .checked,
+  ).toBe(true);
+  for (const radio of screen.getAllByRole("radio"))
+    expect(radio.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(
+    within(screen.getByRole("group", { name: "Discard piles" })).getByRole(
+      "radio",
+      { name: "1" },
+    ),
+  );
+  expect(
+    harness.apiFetch.mock.calls.filter(
+      ([, options]) => options?.method === "PATCH",
+    ),
+  ).toHaveLength(1);
+  await act(async () => confirm({ ...lobby, visibility: "private" }));
+  expect(
+    (visibility.getByRole("radio", { name: "Private" }) as HTMLInputElement)
+      .checked,
+  ).toBe(true);
+  expect(
+    (
+      within(screen.getByRole("group", { name: "Max players" })).getByRole(
+        "radio",
+        { name: "4" },
+      ) as HTMLInputElement
+    ).checked,
+  ).toBe(true);
+  expect(
+    (
+      within(screen.getByRole("group", { name: "Discard piles" })).getByRole(
+        "radio",
+        { name: "3" },
+      ) as HTMLInputElement
+    ).checked,
+  ).toBe(true);
+});
+
+it("reconciles an uncertain settings save before allowing a retry", async () => {
+  const original = harness.apiFetch.getMockImplementation()!;
+  harness.apiFetch.mockImplementation(async (url, options) => {
+    if (url === "/rooms/room-1" && options?.method === "PATCH") {
+      lobby = { ...lobby, gameConfig: { discardPiles: 2 } };
+      throw new Error("Response lost");
+    }
+    return original(url, options);
+  });
+  mountLobby();
+  const discards = within(
+    await screen.findByRole("group", { name: "Discard piles" }),
+  );
+  fireEvent.click(discards.getByRole("radio", { name: "2" }));
+  await waitFor(() =>
+    expect(
+      (discards.getByRole("radio", { name: "2" }) as HTMLInputElement).checked,
+    ).toBe(true),
+  );
+  expect(screen.getByRole("alert").textContent).toContain(
+    "Review the current settings",
+  );
+  expect(
+    (discards.getByRole("radio", { name: "1" }) as HTMLInputElement).disabled,
+  ).toBe(false);
+});
+
+it("prevents capacity below occupancy and keeps confirmed values on rejection for an explicit retry", async () => {
+  lobby.players.push(
+    { id: "player-2", displayName: "Bob", isOwner: false, isReady: true },
+    { id: "player-3", displayName: "Caro", isOwner: false, isReady: false },
+  );
+  const original = harness.apiFetch.getMockImplementation()!;
+  let reject = true;
+  harness.apiFetch.mockImplementation(async (url, options) => {
+    if (url === "/rooms/room-1" && options?.method === "PATCH") {
+      if (reject) {
+        reject = false;
+        throw new ApiHttpError(409, "Capacity changed. Try again.");
+      }
+      lobby = { ...lobby, ...JSON.parse(options.body) };
+      return lobby;
+    }
+    return original(url, options);
+  });
+  mountLobby();
+  const capacity = within(
+    await screen.findByRole("group", { name: "Max players" }),
+  );
+  expect(
+    (capacity.getByRole("radio", { name: "2" }) as HTMLInputElement).disabled,
+  ).toBe(true);
+  fireEvent.click(capacity.getByRole("radio", { name: "3" }));
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Capacity changed",
+  );
+  expect(
+    (capacity.getByRole("radio", { name: "4" }) as HTMLInputElement).checked,
+  ).toBe(true);
+  fireEvent.click(capacity.getByRole("radio", { name: "3" }));
+  await waitFor(() =>
+    expect(
+      (capacity.getByRole("radio", { name: "3" }) as HTMLInputElement).checked,
+    ).toBe(true),
+  );
+  expect(screen.queryByRole("alert")).toBeNull();
+  await act(async () =>
+    harness.handler?.({
+      type: "ROOM_UPDATED",
+      room: {
+        ...lobby,
+        players: lobby.players.slice(0, 2),
+      },
+    }),
+  );
+  expect(
+    (capacity.getByRole("radio", { name: "2" }) as HTMLInputElement).disabled,
+  ).toBe(false);
+});
+
+it("shows guests read-only selected choices that update live without changing readiness", async () => {
+  lobby.ownerId = "player-2";
+  lobby.players = [
+    { id: "player-2", displayName: "Bob", isOwner: true, isReady: false },
+    { id: "player-1", displayName: "Alice", isOwner: false, isReady: true },
+  ];
+  mountLobby();
+  const visibility = await screen.findByRole("group", { name: "Visibility" });
+  expect(within(visibility).queryByRole("radio")).toBeNull();
+  expect(visibility.textContent).toContain("Public (selected)");
+  expect(
+    screen.getByRole("button", { name: "✓ Ready" }).getAttribute("aria-pressed"),
+  ).toBe("true");
+  await act(async () =>
+    harness.handler?.({
+      type: "ROOM_UPDATED",
+      room: {
+        ...lobby,
+        visibility: "private",
+        maxPlayers: 2,
+        gameConfig: { discardPiles: 1 },
+      },
+    }),
+  );
+  expect(visibility.textContent).toContain("Private (selected)");
+  expect(
+    screen.getByRole("group", { name: "Max players" }).textContent,
+  ).toContain("2 (selected)");
+  expect(
+    screen.getByRole("group", { name: "Discard piles" }).textContent,
+  ).toContain("1 (selected)");
+  expect(
+    screen.getByRole("button", { name: "✓ Ready" }).getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(
+    harness.apiFetch.mock.calls.some(
+      ([, options]) => options?.method === "PATCH",
+    ),
+  ).toBe(false);
+});
+
+it.each([false, true])(
+  "preserves remembered host settings and Casual entry's server-owned exception (casual=%s)",
+  async (casual) => {
+    saveRoomSettings("sample-room", {
+      visibility: "private",
+      maxPlayers: 2,
+      discardPiles: 1,
+    });
+    if (casual)
+      sessionStorage.setItem(
+        "montoncito:casual-destination:player-1",
+        JSON.stringify({ id: "room-1", slug: "sample-room" }),
+      );
+    const original = harness.apiFetch.getMockImplementation()!;
+    harness.apiFetch.mockImplementation(async (url, options) => {
+      if (url === "/rooms/room-1" && options?.method === "PATCH") {
+        lobby = { ...lobby, ...JSON.parse(options.body) };
+        return lobby;
+      }
+      return original(url, options);
+    });
+    mountLobby();
+    const visibility = within(
+      await screen.findByRole("group", { name: "Visibility" }),
+    );
+    expect(
+      (
+        visibility.getByRole("radio", {
+          name: casual ? "Public" : "Private",
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+    expect(
+      (
+        within(screen.getByRole("group", { name: "Discard piles" })).getByRole(
+          "radio",
+          { name: casual ? "3" : "1" },
+        ) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+    expect(
+      harness.apiFetch.mock.calls.some(
+        ([, options]) => options?.method === "PATCH",
+      ),
+    ).toBe(!casual);
+  },
+);
+
+it("remembers confirmed host choices for a later Lobby recreation", async () => {
+  const original = harness.apiFetch.getMockImplementation()!;
+  harness.apiFetch.mockImplementation(async (url, options) => {
+    if (url === "/rooms/room-1" && options?.method === "PATCH") {
+      lobby = { ...lobby, ...JSON.parse(options.body) };
+      return lobby;
+    }
+    return original(url, options);
+  });
+  const first = mountLobby();
+  fireEvent.click(
+    within(
+      await screen.findByRole("group", { name: "Discard piles" }),
+    ).getByRole("radio", { name: "2" }),
+  );
+  await waitFor(() =>
+    expect(
+      (
+        within(screen.getByRole("group", { name: "Discard piles" })).getByRole(
+          "radio",
+          { name: "2" },
+        ) as HTMLInputElement
+      ).checked,
+    ).toBe(true),
+  );
+  first.unmount();
+  lobby = { ...lobby, gameConfig: { discardPiles: 3 } };
+  mountLobby();
+  const discards = within(
+    await screen.findByRole("group", { name: "Discard piles" }),
+  );
+  expect(
+    (discards.getByRole("radio", { name: "2" }) as HTMLInputElement).checked,
+  ).toBe(true);
+});
+
+it("does not submit settings while the host is starting the match", async () => {
+  lobby.players.push({
+    id: "player-2",
+    displayName: "Bob",
+    isOwner: false,
+    isReady: true,
+  });
+  const original = harness.apiFetch.getMockImplementation()!;
+  harness.apiFetch.mockImplementation((url, options) => {
+    if (url.endsWith("/start")) return new Promise(() => {});
+    return original(url, options);
+  });
+  mountLobby();
+  fireEvent.click(await screen.findByRole("button", { name: "Start game" }));
+  fireEvent.click(
+    within(screen.getByRole("group", { name: "Visibility" })).getByRole(
+      "radio",
+      { name: "Private" },
+    ),
+  );
+  expect(
+    harness.apiFetch.mock.calls.some(
+      ([, options]) => options?.method === "PATCH",
+    ),
+  ).toBe(false);
 });
 
 it("offers one accessible Lobby brand and a full-code ticket that reports copy failure and retry success", async () => {
