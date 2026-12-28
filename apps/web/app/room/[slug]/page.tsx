@@ -20,6 +20,7 @@ import {
 import { NicknameModal } from "@/components/NicknameModal";
 import { LobbyInvitation } from "./LobbyInvitation";
 import { LobbySettingChoices } from "./LobbySettingChoices";
+import { LobbyPresencePrototype } from "./lobby-presence.prototype";
 import {
   HeaderIdentity,
   HeaderNickname,
@@ -54,9 +55,21 @@ type RoomView = {
 type Admission = RoomView & { wsJoinToken: string; profile?: GuestProfile };
 
 export default function WaitingRoomPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const preview =
+    process.env.NODE_ENV !== "production" && slug === "presence-demo";
+
+  return (
+    <Lobby
+      key={preview ? "presence-preview" : "live"}
+      slug={slug}
+      preview={preview}
+    />
+  );
+}
+
+function Lobby({ slug, preview }: { slug: string; preview: boolean }) {
   const router = useRouter();
-  const params = useParams<{ slug: string }>();
-  const slug = params.slug;
   const sanitizedSlug = useMemo(() => slug.slice(0, 15).toLowerCase(), [slug]);
   const [casualEntry, setCasualEntry] =
     useState<ReturnType<typeof getCasualEntry>>();
@@ -66,7 +79,7 @@ export default function WaitingRoomPage() {
   const [clientId, setClientId] = useState<string | null>(null);
 
   const [room, setRoom] = useState<RoomView | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!preview);
   const [error, setError] = useState<string | null>(null);
   const [casualUnavailable, setCasualUnavailable] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -94,25 +107,24 @@ export default function WaitingRoomPage() {
     null,
   );
   const [admissionDraft, setAdmissionDraft] = useState("");
-  useEffect(
-    () =>
-      subscribeGuestProfile((profile) => {
-        setAdmissionProfile(profile);
-        setRoom((current) =>
-          current?.status === "open"
-            ? {
-                ...current,
-                players: current.players.map((player) =>
-                  player.id === profile.clientId
-                    ? { ...player, displayName: profile.displayName }
-                    : player,
-                ),
-              }
-            : current,
-        );
-      }),
-    [],
-  );
+  useEffect(() => {
+    if (preview) return;
+    return subscribeGuestProfile((profile) => {
+      setAdmissionProfile(profile);
+      setRoom((current) =>
+        current?.status === "open"
+          ? {
+              ...current,
+              players: current.players.map((player) =>
+                player.id === profile.clientId
+                  ? { ...player, displayName: profile.displayName }
+                  : player,
+              ),
+            }
+          : current,
+      );
+    });
+  }, [preview]);
   const [needsNickname, setNeedsNickname] = useState(false);
   const [admitted, setAdmitted] = useState(false);
   const [admissionUncertain, setAdmissionUncertain] = useState(false);
@@ -197,6 +209,7 @@ export default function WaitingRoomPage() {
   }, [clientId, roomId]);
 
   useEffect(() => {
+    if (preview) return;
     let cancelled = false;
     let unsub: null | (() => void) = null;
     const boot = async () => {
@@ -604,6 +617,7 @@ export default function WaitingRoomPage() {
       getSocketClient().disconnect();
     };
   }, [
+    preview,
     router,
     sanitizedSlug,
     showToast,
@@ -845,6 +859,17 @@ export default function WaitingRoomPage() {
   );
 
   const invitationCode = room?.slug ?? sanitizedSlug;
+  const settingsRoom =
+    room ??
+    (preview
+      ? {
+          visibility: "private" as const,
+          maxPlayers: 4,
+          players: Array.from({ length: 4 }),
+          gameConfig: { discardPiles: 3 },
+          status: "open",
+        }
+      : null);
 
   return (
     <div className="lobby-page">
@@ -869,7 +894,9 @@ export default function WaitingRoomPage() {
             <path d="m12 4-8 8 8 8M4 12h17" />
           </svg>
         </button>
-        {loading ? (
+        {preview ? (
+          <HeaderNickname nickname="Carla" />
+        ) : loading ? (
           <span role="status" className="truncate text-sm text-text-muted">
             Loading nickname...
           </span>
@@ -998,6 +1025,8 @@ export default function WaitingRoomPage() {
             <h2 id="lobby-players-title" className="text-2xl font-bold mb-3">
               Players
             </h2>
+
+            {preview && <LobbyPresencePrototype />}
 
             {loading && (
               <p className="text-text-muted font-semibold">Loading room…</p>
@@ -1155,23 +1184,23 @@ export default function WaitingRoomPage() {
           <div className="lobby-panel lobby-settings space-y-4">
             <h2 className="text-2xl font-bold">Game settings</h2>
 
-            {!room && !loading && (
+            {!preview && !room && !loading && (
               <p className="text-text-muted font-semibold">
                 Room not found (or not accessible).
               </p>
             )}
 
-            {room && admitted && (
+            {settingsRoom && (admitted || preview) && (
               <>
                 <LobbySettingChoices<RoomView["visibility"]>
                   label="Visibility"
                   name="visibility"
                   options={["public", "private"]}
-                  value={room.visibility}
+                  value={settingsRoom.visibility}
                   format={(value) =>
                     value === "public" ? "Public" : "Private"
                   }
-                  readOnly={!isHost || room.status !== "open"}
+                  readOnly={!isHost || settingsRoom.status !== "open"}
                   busy={saving || starting || leaving}
                   onChange={(visibility) => void patchRoom({ visibility })}
                 />
@@ -1179,24 +1208,24 @@ export default function WaitingRoomPage() {
                   label="Max players"
                   name="maxPlayers"
                   options={[2, 3, 4]}
-                  value={room.maxPlayers}
-                  readOnly={!isHost || room.status !== "open"}
+                  value={settingsRoom.maxPlayers}
+                  readOnly={!isHost || settingsRoom.status !== "open"}
                   busy={saving || starting || leaving}
-                  unavailable={(value) => value < room.players.length}
+                  unavailable={(value) => value < settingsRoom.players.length}
                   onChange={(maxPlayers) => void patchRoom({ maxPlayers })}
                 />
-                {isHost && room.players.length > 2 && (
+                {isHost && settingsRoom.players.length > 2 && (
                   <p className="text-sm">
-                    Capacity cannot be below {room.players.length} seated
-                    players.
+                    Capacity cannot be below {settingsRoom.players.length}{" "}
+                    seated players.
                   </p>
                 )}
                 <LobbySettingChoices
                   label="Discard piles"
                   name="discardPiles"
                   options={[1, 2, 3, 4]}
-                  value={room.gameConfig.discardPiles}
-                  readOnly={!isHost || room.status !== "open"}
+                  value={settingsRoom.gameConfig.discardPiles}
+                  readOnly={!isHost || settingsRoom.status !== "open"}
                   busy={saving || starting || leaving}
                   onChange={(discardPiles) =>
                     void patchRoom({ gameConfig: { discardPiles } })
@@ -1214,11 +1243,12 @@ export default function WaitingRoomPage() {
             )}
           </div>
 
-          {admitted && (
+          {(admitted || preview) && (
             <RoomChat
               messages={chatMessages}
               currentPlayerId={clientId}
               onSendMessage={sendChatMessage}
+              canSend={!preview}
               className="lobby-panel lobby-chat"
             />
           )}

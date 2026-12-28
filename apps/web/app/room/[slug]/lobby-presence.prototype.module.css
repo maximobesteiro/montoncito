@@ -1,0 +1,84 @@
+.simulation {
+  margin-bottom: 14px;
+  padding: 8px 10px;
+  border: 1px dashed var(--print);
+  background: var(--color-surface);
+  font-size: 13px;
+}
+
+.simulation > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 4px;
+}
+
+.simulation button {
+  min-height: 44px;
+  padding-inline: 8px;
+  border: 1px solid var(--print);
+  background: var(--ticket);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.simulation button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.offline:global(.lobby-seat) {
+  background: var(--color-surface);
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.counter {
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger,
+.notice {
+  padding: 9px 12px;
+  border: 2px solid var(--print);
+  color: var(--ink);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger {
+  margin-top: 10px;
+  border-inline: 0;
+  border-block-style: dashed;
+  background: var(--color-surface);
+}
+
+.notice {
+  position: fixed;
+  pointer-events: none;
+  z-index: 20;
+  top: 72px;
+  right: 12px;
+  width: min(265px, calc(100vw - 24px));
+  background: var(--ticket);
+  box-shadow: 4px 4px var(--print);
+}
+
+.ledger dl > div,
+.notice li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ledger dd,
+.notice li span:last-child {
+  white-space: nowrap;
+}
+
+@media (max-width: 740px) {
+  .notice {
+    top: auto;
+    bottom: 66px;
+  }
+}
