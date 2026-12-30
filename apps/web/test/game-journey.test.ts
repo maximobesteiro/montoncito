@@ -87,6 +87,10 @@ beforeAll(async () => {
   script = output
     .flatMap((item) => (item.type === "chunk" ? [item.code] : []))
     .join("\n");
+  for (const item of output) {
+    if (item.type === "asset" && item.fileName.endsWith(".css"))
+      css += "\n" + item.source;
+  }
   browser = await chromium.launch();
 }, 60_000);
 afterAll(async () => {
@@ -198,6 +202,128 @@ function blockNicknameStorageWrites() {
   };
 }
 
+it.each([320, 1440])(
+  "reviews Studio studies at %ipx",
+  async (width) => {
+    const touch = width === 320;
+    const page = await browser.newPage({
+      viewport: { width, height: 800 },
+      hasTouch: touch,
+    });
+    const open = (locator: Locator) =>
+      touch ? locator.tap() : locator.click();
+    const button = (name: string) => page.getByRole("button", { name });
+    const preview = page.getByRole("region", { name: "Preview" });
+    const variant = page.getByRole("combobox", { name: /Variant/ });
+    const compare = page.getByRole("combobox", { name: "Compare with" });
+    const fits = async () =>
+      expect(
+        await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+      ).toBe(true);
+    page.setDefaultTimeout(4000);
+    try {
+      await page.route("http://localhost:4173/**", (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: `<style>${css}</style><div id="root"></div><script src="/journey.js"></script>`,
+        }),
+      );
+      await page.route("**/journey.js", (route) =>
+        route.fulfill({ contentType: "text/javascript", body: script }),
+      );
+      await page.goto("http://localhost:4173/studio");
+      const foundation = page.getByRole("link", { name: /Studio foundation/ });
+      await foundation.waitFor();
+      expect(await foundation.innerText()).toContain("Selected");
+      expect(await page.getByRole("link").count()).toBe(1);
+      expect(await page.getByText("Upcoming", { exact: true }).count()).toBe(6);
+      await page.getByText(/Available with Study 02/).waitFor();
+      await fits();
+      if (touch) await foundation.tap();
+      else {
+        await page.keyboard.press("Tab");
+        expect(
+          await foundation.evaluate((el) => el === document.activeElement),
+        ).toBe(true);
+        await page.keyboard.press("Enter");
+      }
+      await preview.getByText("Solid").waitFor();
+      if (touch) await variant.selectOption("dots");
+      else await page.keyboard.press("ArrowRight");
+      await preview.getByText("Dots").waitFor();
+      await compare.selectOption("stripes");
+      const url = page.url();
+      await page.reload();
+      const left = await preview.getByText("Dots").boundingBox();
+      const right = await preview.getByText("Stripes").boundingBox();
+      expect(left!.x).toBeLessThan(right!.x);
+      await fits();
+      await open(button("Reset"));
+      await preview.getByText("Solid").waitFor();
+      expect(await compare.inputValue()).toBe("");
+      await page.goBack();
+      await preview.getByText("Stripes").waitFor();
+      await page.goForward();
+      await preview.getByText("Solid").waitFor();
+      await page.goBack();
+      await preview.getByText("Dots").waitFor();
+      await open(button("Clean view"));
+      await button("Show controls").waitFor();
+      expect(await preview.boundingBox()).toMatchObject({
+        x: 0,
+        y: 0,
+        width,
+        height: 800,
+      });
+      if (touch) {
+        await button("Show controls").waitFor({ state: "hidden" });
+        await preview.tap();
+        await button("Show controls").tap();
+      } else await page.keyboard.press("Escape");
+      await button("Clean view").waitFor();
+      expect(
+        await button("Clean view").evaluate(
+          (el) => el === document.activeElement,
+        ),
+      ).toBe(true);
+      expect(page.url()).toBe(url);
+      await page.evaluate(() =>
+        Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: {
+            async writeText(text: string) {
+              if (text !== location.href) throw new Error("Unexpected URL");
+            },
+          },
+        }),
+      );
+      await open(button("Copy link"));
+      await page.getByText("Link copied").waitFor();
+      await page.evaluate(() =>
+        Object.defineProperty(navigator, "clipboard", { value: undefined }),
+      );
+      await open(button("Copy link"));
+      const manual = page.getByRole("textbox", { name: /manually/ });
+      expect(await manual.inputValue()).toBe(url);
+      await manual.press("ArrowLeft");
+      expect(await variant.inputValue()).toBe("dots");
+      await open(page.getByRole("link", { name: "Back to Studio" }));
+      await foundation.waitFor();
+      await page.goto(
+        "http://localhost:4173/studio/foundation?variant=old&compare=solid&clean=false",
+      );
+      await preview.getByText("Solid").waitFor();
+      expect(await compare.inputValue()).toBe("");
+      await page.goto("http://localhost:4173/studio/deck");
+      await page.getByText("Upcoming").waitFor();
+      await page.getByRole("link", { name: "Back to Studio" }).waitFor();
+    } finally {
+      await page.close();
+    }
+  },
+  20_000,
+);
+
 it("Casual Game creates a public default Lobby, joins it live, recovers a ready member and retains host start", async () => {
   await server.restart();
   const host = await client(1440, "Casual host");
@@ -220,12 +346,18 @@ it("Casual Game creates a public default Lobby, joins it live, recovers a ready 
       );
       await route.fulfill({ response });
     });
+    const studio = host.page.getByText(
+      /Studio controls|Game room Studio|Back to Studio|Clean view/,
+    );
+    await host.page.getByRole("button", { name: /Casual Game/ }).waitFor();
+    expect(await studio.count()).toBe(0);
     await host.page.getByRole("button", { name: /Casual Game/ }).click();
     await host.page.waitForURL("**/room/**");
     await host.page
       .getByRole("list", { name: "Player seats" })
       .getByText("Casual host", { exact: true })
       .waitFor();
+    expect(await studio.count()).toBe(0);
     const rooms = await (await fetch(`${server.url}/rooms`)).json();
     expect(rooms.items).toHaveLength(1);
     expect(rooms.items[0]).toMatchObject({
@@ -271,6 +403,11 @@ it("Casual Game creates a public default Lobby, joins it live, recovers a ready 
     await host.page.getByRole("button", { name: /Start game/i }).click();
     await host.page.waitForURL("**/game/**");
     await home.waitForURL(host.page.url());
+    await host.page
+      .getByText("Shared Build piles", { exact: true })
+      .first()
+      .waitFor();
+    expect(await studio.count()).toBe(0);
     expect(host.errors).toEqual([]);
     expect(guest.errors).toEqual([]);
   } finally {

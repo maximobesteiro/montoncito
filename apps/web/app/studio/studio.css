@@ -1,0 +1,179 @@
+.app-shell:has(.studio) > :is(header, footer),
+body:has(.studio-restore) nextjs-portal {
+  display: none;
+}
+
+.studio {
+  --paper: #fff3cc;
+  --pink: #ffadca;
+  --ink: #22131b;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+  min-height: 100dvh;
+  font-family: var(--font-geist-sans, sans-serif);
+}
+
+.studio :focus-visible {
+  outline: 3px solid #2642ae;
+  outline-offset: 2px;
+}
+
+.studio h1 {
+  font:
+    400 clamp(2rem, 6vw, 4rem) / 1.1 Coiny,
+    sans-serif;
+}
+
+.studio-archive {
+  width: min(45rem, 92%);
+  margin: auto;
+  padding-block: 7vh;
+}
+
+.studio-archive ol {
+  margin-block: 1.5rem;
+  background: #fff9e6;
+  border: 2px solid;
+  box-shadow: 4px 4px var(--ink);
+}
+
+.studio-archive li + li {
+  border-top: 1px dashed;
+}
+
+.studio-archive li > * {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem clamp(0.5rem, 3vw, 1.5rem);
+}
+
+.studio-archive li > a {
+  background: var(--pink);
+  text-decoration: underline;
+}
+
+.studio-archive li span:first-child {
+  font:
+    1.25rem Coiny,
+    sans-serif;
+}
+
+.studio-archive li span:last-child {
+  margin-left: auto;
+  font-size: 0.875rem;
+}
+
+.studio-review,
+.studio-preview {
+  display: flex;
+  min-height: 100dvh;
+}
+
+.studio-review aside {
+  width: 16rem;
+  padding: 1rem;
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  border-right: 2px solid;
+}
+
+.studio-review h1 {
+  font-size: 1.6rem;
+}
+
+.studio-review aside a,
+.studio-archive > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+}
+
+.studio-review aside :is(button, input, select),
+.studio-restore {
+  min-height: 44px;
+  padding: 0.5rem;
+  background: #fff9e6;
+  border: 2px solid;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.studio-review aside :is(input, select) {
+  display: block;
+  width: 100%;
+}
+
+.studio-review aside button:hover,
+.studio-restore:hover {
+  background: var(--pink);
+}
+
+.studio-restore {
+  position: fixed;
+  right: 0.75rem;
+  top: 0.75rem;
+  z-index: 50;
+}
+
+.studio-preview {
+  flex: 1;
+  min-width: 0;
+  background: #f6f6f6;
+}
+
+.studio-preview > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.studio-sample {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1rem;
+  min-height: 14rem;
+}
+
+.studio-sample div {
+  width: min(65%, 10rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--pink);
+  border: 3px solid;
+}
+
+.studio-sample [data-print="dots"] {
+  background-image: radial-gradient(var(--ink) 2px, transparent 2px);
+  background-size: 10px 10px;
+}
+
+.studio-sample [data-print="stripes"] {
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--ink) 0 3px,
+    transparent 3px 10px
+  );
+}
+
+@media (max-width: 700px) {
+  .studio-review {
+    flex-direction: column;
+  }
+  .studio-review aside {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border: 0;
+    border-bottom: 2px solid;
+    gap: 0.5rem;
+  }
+  .studio-review aside :is(h1, label:last-child) {
+    grid-column: 1 / -1;
+  }
+  .studio-preview {
+    min-height: 0;
+  }
+}
