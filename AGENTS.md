@@ -8,6 +8,10 @@ Before changing gameplay, architecture, transport, or UI, read the relevant proj
 - [ai-context/ui-vision.md](./ai-context/ui-vision.md) for visual language and interaction intent.
 - [ai-context/README.md](./ai-context/README.md) for the map of these references.
 
+## Language
+
+Use Spanish for conversations with the user. Write all project artifacts in English, including code, comments, UI copy, documentation, specs, commit messages, GitHub issues, and pull requests.
+
 ## Working constraints
 
 - Treat the server as the authority for live game state and accepted actions.
