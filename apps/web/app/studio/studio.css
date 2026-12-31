@@ -130,6 +130,69 @@ body:has(.studio-restore) nextjs-portal {
   min-width: 0;
 }
 
+.studio-preview:has(.deck-sheet) {
+  flex-wrap: wrap;
+  align-content: center;
+}
+
+.studio-preview > .deck-sheet {
+  flex: 1 1 328px;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding: 24px 8px;
+  text-align: center;
+}
+
+.deck-sheet h2 {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.deck-sheet figure {
+  width: min(100%, 600px);
+  margin: auto;
+  border-top: 1px solid #ccc;
+}
+
+.deck-sheet figcaption {
+  margin-block: 8px;
+  font-size: 0.875rem;
+}
+
+.deck-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.deck-row svg {
+  flex: none;
+}
+
+.deck-row [data-size="large"] {
+  width: min(45cqw, 168px);
+  height: auto;
+  margin-inline: 4px;
+}
+
+.deck-row:has(:nth-child(4)[data-size="large"]) {
+  max-width: 380px;
+  margin-inline: auto;
+  justify-self: center;
+}
+
+.deck-row:has(:nth-child(4)[data-size="large"]) svg {
+  width: min(43cqw, 160px);
+}
+
+.deck-row[data-overlap="tight"] svg + svg {
+  margin-left: -40px;
+}
+
 .studio-sample {
   display: grid;
   justify-items: center;
@@ -160,6 +223,11 @@ body:has(.studio-restore) nextjs-portal {
 }
 
 @media (max-width: 700px) {
+  .studio-review:has(.deck-sheet)
+    aside
+    :is(label:first-of-type, label:nth-of-type(2)) {
+    grid-column: 1 / -1;
+  }
   .studio-review {
     flex-direction: column;
   }
@@ -170,8 +238,13 @@ body:has(.studio-restore) nextjs-portal {
     border-bottom: 2px solid;
     gap: 0.5rem;
   }
-  .studio-review aside :is(h1, label:last-child) {
+  .studio-review
+    aside
+    :is(h1, label:last-child, label:has(select[name="card"])) {
     grid-column: 1 / -1;
+  }
+  .studio-review aside select {
+    padding-inline: 0.25rem;
   }
   .studio-preview {
     min-height: 0;

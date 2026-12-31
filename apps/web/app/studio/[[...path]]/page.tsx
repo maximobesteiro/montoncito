@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense } from "react";
 import { Review } from "../Review";
+import { Deck } from "../Deck";
 import "../studio.css";
 
 type Study = {
@@ -15,7 +16,7 @@ type Study = {
 
 const studies: Study[] = [
   { slug: "foundation", title: "Studio foundation", status: "Selected" },
-  { slug: "deck", title: "Deck", status: "Upcoming" },
+  { slug: "deck", title: "Deck", status: "Refining" },
   { slug: "components", title: "Game components", status: "Upcoming" },
   { slug: "layout", title: "Board layout", status: "Upcoming" },
   { slug: "themes", title: "Themes and surfaces", status: "Upcoming" },
@@ -84,9 +85,9 @@ export default function Studio() {
       <title>Game room Studio · Montoncito</title>
       {!slug ? (
         <Archive />
-      ) : slug === "foundation" ? (
+      ) : slug === "foundation" || slug === "deck" ? (
         <Suspense>
-          <Foundation />
+          {slug === "deck" ? <Deck /> : <Foundation />}
         </Suspense>
       ) : (
         <div className="studio-archive">

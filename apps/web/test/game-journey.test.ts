@@ -231,12 +231,15 @@ it.each([320, 1440])(
       await page.route("**/journey.js", (route) =>
         route.fulfill({ contentType: "text/javascript", body: script }),
       );
+      await page.route("**/joker.svg", (route) =>
+        route.fulfill({ path: "public/joker.svg", contentType: "image/svg+xml" }),
+      );
       await page.goto("http://localhost:4173/studio");
       const foundation = page.getByRole("link", { name: /Studio foundation/ });
       await foundation.waitFor();
       expect(await foundation.innerText()).toContain("Selected");
-      expect(await page.getByRole("link").count()).toBe(1);
-      expect(await page.getByText("Upcoming", { exact: true }).count()).toBe(6);
+      expect(await page.getByRole("link").count()).toBe(2);
+      expect(await page.getByText("Upcoming", { exact: true }).count()).toBe(5);
       await page.getByText(/Available with Study 02/).waitFor();
       await fits();
       if (touch) await foundation.tap();
@@ -314,9 +317,63 @@ it.each([320, 1440])(
       );
       await preview.getByText("Solid").waitFor();
       expect(await compare.inputValue()).toBe("");
-      await page.goto("http://localhost:4173/studio/deck");
-      await page.getByText("Upcoming").waitFor();
-      await page.getByRole("link", { name: "Back to Studio" }).waitFor();
+      await open(page.getByRole("link", { name: "Back to Studio" }));
+      await open(page.getByRole("link", { name: /Deck Refining/ }));
+      const card = page.getByRole("combobox", { name: "Card" });
+      const size = page.getByLabel("Proof size");
+      const overlap = page.getByLabel("Hand overlap");
+      const proof = preview.getByRole("group", { name: "Proof" });
+      await proof.getByRole("img", { name: "Jack of clubs" }).waitFor();
+      await card.selectOption("joker");
+      await size.selectOption("opponent");
+      await overlap.selectOption("none");
+      await compare.selectOption("bold");
+      await variant.selectOption("numeric");
+      await page.reload();
+      await preview.getByText("Numeric").waitFor();
+      await preview.getByText("Bold French").waitFor();
+      const jokers = proof.getByRole("img", { name: "Joker" });
+      expect(await jokers.count()).toBe(2);
+      for (const joker of await jokers.all())
+        expect(await joker.boundingBox()).toMatchObject({
+          width: 48,
+          height: 64,
+        });
+      const hand = preview.getByRole("figure", { name: "Hand" }).first();
+      const ten = hand.getByRole("img", { name: "Ten of diamonds" });
+      const jack = hand.getByRole("img", { name: "Jack of clubs" });
+      const spacing = async () =>
+        (await jack.boundingBox())!.x - (await ten.boundingBox())!.x;
+      expect(await ten.boundingBox()).toMatchObject({ width: 56, height: 80 });
+      expect(await spacing()).toBeGreaterThanOrEqual(56);
+      await fits();
+      await overlap.selectOption("tight");
+      expect(await spacing()).toBeLessThan(56);
+      expect(await spacing()).toBeGreaterThanOrEqual(18);
+      await open(button("Clean view"));
+      await button("Show controls").waitFor();
+      if (!touch) await page.keyboard.press("ArrowRight");
+      expect(await jokers.count()).toBe(2);
+      await open(button("Show controls"));
+      await open(button("Reset"));
+      expect(await variant.inputValue()).toBe("wild-wink");
+      expect(await compare.inputValue()).toBe("");
+      expect(await size.inputValue()).toBe("large");
+      expect(await card.inputValue()).toBe("J");
+      expect(await overlap.inputValue()).toBe("tight");
+      await variant.selectOption("blend");
+      await compare.selectOption("wild");
+      await card.selectOption("court");
+      await page.reload();
+      await preview.getByText("Wild Court").waitFor();
+      for (const name of ["Jack of clubs", "Queen of hearts", "King of spades", "Joker"])
+        expect(await proof.getByRole("img", { name }).count()).toBe(2);
+      await fits();
+      await card.selectOption("suits");
+      await variant.selectOption("wild-line");
+      for (const name of ["Ace of spades", "Three of hearts", "Eight of clubs", "Ten of diamonds"])
+        expect(await proof.getByRole("img", { name }).count()).toBe(2);
+      await fits();
     } finally {
       await page.close();
     }

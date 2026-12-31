@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 type Variant = { id: string; label: string };
+type Setting = { label: string; options: readonly Variant[] };
 
 function CopyLink() {
   const [result, setResult] = useState<"idle" | "copied" | "manual">("idle");
@@ -64,20 +65,30 @@ function Restore({ onShow }: { onShow: () => void }) {
   );
 }
 
-export function Review({
+export function Review<Key extends string = never>({
   title,
   variants,
   baseline,
+  settings,
   children,
   canCompare = () => true,
 }: {
   title: string;
   variants: Variant[];
   baseline: string;
-  children: (variant: Variant) => ReactNode;
+  settings?: Record<Key, Setting>;
+  children: (variant: Variant, values: Record<Key, string>) => ReactNode;
   canCompare?: (left: Variant, right: Variant) => boolean;
 }) {
   const query = useSearchParams();
+  const keys = Object.keys(settings ?? {}) as Key[];
+  const values = {} as Record<Key, string>;
+  for (const key of keys) {
+    const options = settings![key].options;
+    values[key] = (
+      options.find((o) => o.id === query.get(key)) ?? options[0]!
+    ).id;
+  }
   const active =
     variants.find((v) => v.id === query.get("variant")) ??
     variants.find((v) => v.id === baseline)!;
@@ -93,9 +104,18 @@ export function Review({
     wasClean.current = clean;
   }, [clean]);
 
-  function change(variant: string, compare?: string, hide = clean) {
+  function change(
+    variant: string,
+    compare?: string,
+    hide = clean,
+    sample = values,
+  ) {
     const params = new URLSearchParams({ variant });
     if (compare) params.set("compare", compare);
+    for (const key of keys) {
+      if (sample[key] !== settings![key].options[0]!.id)
+        params.set(key, sample[key]);
+    }
     if (hide) params.set("clean", "1");
     history.pushState(null, "", `?${params}`);
   }
@@ -168,16 +188,41 @@ export function Review({
               </select>
             </label>
           )}
+          {keys.map((key) => (
+            <label key={key}>
+              {settings![key].label}
+              <select
+                name={key}
+                value={values[key]}
+                onChange={(e) =>
+                  change(active.id, comparison?.id, clean, {
+                    ...values,
+                    [key]: e.target.value,
+                  })
+                }
+              >
+                {settings![key].options.map(({ id, label }) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
           <button ref={toggle} onClick={toggleControls}>
             Clean view
           </button>
-          <button onClick={() => change(baseline)}>Reset</button>
+          <button
+            onClick={() => history.pushState(null, "", `?variant=${baseline}`)}
+          >
+            Reset
+          </button>
           <CopyLink key={query.toString()} />
         </aside>
       )}
       <section aria-label="Preview" className="studio-preview">
-        {children(active)}
-        {comparison && children(comparison)}
+        {children(active, values)}
+        {comparison && children(comparison, values)}
       </section>
     </div>
   );
