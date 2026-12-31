@@ -1,5 +1,12 @@
 import { Review } from "./Review";
-import { Card, samples } from "./Print";
+import {
+  Card,
+  samples,
+  PackCard,
+  cardPack,
+  packDesigns,
+  selectedDeck,
+} from "./Print";
 
 const directions = [
   { id: "blend", label: "Pop + Bold" },
@@ -7,6 +14,10 @@ const directions = [
   { id: "wild", label: "Wild Court" },
   { id: "wild-line", label: "Wild Court · Outline" },
   { id: "wild-wink", label: "Wink Court" },
+  { id: "living", label: "Living Suits" },
+  { id: "stack", label: "The Stack" },
+  { id: "monster", label: "Monster Type" },
+  { id: "misprint", label: "Misprint" },
   { id: "wild-wink-line", label: "Wink Court · Outline" },
   { id: "classic", label: "French Classic" },
   { id: "bold", label: "Bold French" },
@@ -48,13 +59,14 @@ export function Deck() {
     <Review
       title="Deck"
       variants={directions}
-      baseline="wild-wink"
+      baseline={selectedDeck}
       settings={settings}
     >
       {({ id, label }, { card, size, overlap }) => {
         const print = (name: string, scale: string) => (
           <Card key={name} name={name} design={id} size={scale} />
         );
+        const pack = packDesigns.find((design) => design === id);
         return (
           <article className="deck-sheet" aria-label={label}>
             <h2>{label}</h2>
@@ -86,6 +98,21 @@ export function Deck() {
                 )}
               </div>
             </figure>
+            {pack && (
+              <details key={id}>
+                <summary>Full Card pack</summary>
+                <div
+                  className="deck-row"
+                  role="group"
+                  aria-label="Full Card pack"
+                >
+                  {cardPack.map((card) => (
+                    <PackCard key={card.id} card={card} design={pack} />
+                  ))}
+                  <PackCard card="back" design={pack} />
+                </div>
+              </details>
+            )}
           </article>
         );
       }}

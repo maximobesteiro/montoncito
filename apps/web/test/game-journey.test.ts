@@ -318,7 +318,7 @@ it.each([320, 1440])(
       await preview.getByText("Solid").waitFor();
       expect(await compare.inputValue()).toBe("");
       await open(page.getByRole("link", { name: "Back to Studio" }));
-      await open(page.getByRole("link", { name: /Deck Refining/ }));
+      await open(page.getByRole("link", { name: /Deck Selected/ }));
       const card = page.getByRole("combobox", { name: "Card" });
       const size = page.getByLabel("Proof size");
       const overlap = page.getByLabel("Hand overlap");
@@ -357,6 +357,13 @@ it.each([320, 1440])(
       await open(button("Show controls"));
       await open(button("Reset"));
       expect(await variant.inputValue()).toBe("wild-wink");
+      await open(preview.getByText("Full Card pack"));
+      const pack = preview.getByRole("group", { name: "Full Card pack" });
+      expect(await pack.getByRole("img").count()).toBe(55);
+      expect(await pack.getByRole("img", { name: "Joker" }).count()).toBe(2);
+      for (const name of ["Two of clubs", "Seven of diamonds", "Nine of spades", "King of hearts", "Card back"])
+        await pack.getByRole("img", { name }).waitFor();
+      await fits();
       expect(await compare.inputValue()).toBe("");
       expect(await size.inputValue()).toBe("large");
       expect(await card.inputValue()).toBe("J");
@@ -374,6 +381,13 @@ it.each([320, 1440])(
       for (const name of ["Ace of spades", "Three of hearts", "Eight of clubs", "Ten of diamonds"])
         expect(await proof.getByRole("img", { name }).count()).toBe(2);
       await fits();
+      await compare.selectOption("wild-wink");
+      for (const id of ["living", "stack", "monster", "misprint"]) {
+        await variant.selectOption(id);
+        expect(await proof.getByRole("img", { name: "Ten of diamonds" }).count()).toBe(2);
+        await preview.getByText("Wink Court", { exact: true }).waitFor();
+        await fits();
+      }
     } finally {
       await page.close();
     }

@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { Suspense } from "react";
 import { Review } from "../Review";
 import { Deck } from "../Deck";
+import { PackCard, cardPack } from "../Print";
 import "../studio.css";
 
 type Study = {
@@ -16,7 +17,16 @@ type Study = {
 
 const studies: Study[] = [
   { slug: "foundation", title: "Studio foundation", status: "Selected" },
-  { slug: "deck", title: "Deck", status: "Refining" },
+  {
+    slug: "deck",
+    title: "Deck",
+    status: "Selected",
+    preview: (
+      <div aria-hidden="true">
+        <PackCard card={cardPack[10]!} size="opponent" />
+      </div>
+    ),
+  },
   { slug: "components", title: "Game components", status: "Upcoming" },
   { slug: "layout", title: "Board layout", status: "Upcoming" },
   { slug: "themes", title: "Themes and surfaces", status: "Upcoming" },
@@ -86,9 +96,7 @@ export default function Studio() {
       {!slug ? (
         <Archive />
       ) : slug === "foundation" || slug === "deck" ? (
-        <Suspense>
-          {slug === "deck" ? <Deck /> : <Foundation />}
-        </Suspense>
+        <Suspense>{slug === "deck" ? <Deck /> : <Foundation />}</Suspense>
       ) : (
         <div className="studio-archive">
           <Link href="/studio">Back to Studio</Link>

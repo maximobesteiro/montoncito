@@ -1,5 +1,7 @@
 import { useId } from "react";
+import type { Card as GameCard, Rank, Suit } from "@mont/core-game";
 import { WildCourt } from "./WildCourt";
+import { Experiment, isExperiment } from "./Experiment";
 
 export const samples = [
   { id: "J", label: "Jack of clubs", suit: "club" },
@@ -41,31 +43,40 @@ function Pips({
   bold: boolean;
   outlined: boolean;
 }) {
+  const count = rank === "A" ? 1 : Number(rank);
   const rows =
-    rank === "3"
-      ? [55, 100, 145]
-      : rank === "8"
-        ? [49, 100, 151]
-        : [46, 82, 118, 154];
-  const points =
-    rank === "A"
-      ? [[70, 100]]
-      : rank === "3"
-        ? rows.map((y) => [70, y])
-        : [
-            ...rows.flatMap((y) => [
-              [48, y],
-              [92, y],
-            ]),
-            [70, 69],
-            [70, 131],
-          ];
+    count < 4
+      ? []
+      : count < 6
+        ? [49, 151]
+        : count < 9
+          ? [49, 100, 151]
+          : [46, 82, 118, 154];
+  const center =
+    count === 2
+      ? [55, 145]
+      : count === 3
+        ? [55, 100, 145]
+        : count === 7
+          ? [69]
+          : count === 8 || count === 10
+            ? [69, 131]
+            : count % 2
+              ? [100]
+              : [];
+  const points = [
+    ...rows.flatMap((y) => [
+      [48, y],
+      [92, y],
+    ]),
+    ...center.map((y) => [70, y]),
+  ];
   return points.map(([x, y], i) => (
     <path
       key={i}
       d={shape}
       strokeWidth={outlined && rank === "A" ? 1.15 : undefined}
-      transform={`translate(${x} ${y}) scale(${rank === "A" ? 3.4 : rank === "3" ? 1.65 : outlined ? 0.87 : bold ? 1 : 0.88}) rotate(${y! > 100 ? 180 : 0})`}
+      transform={`translate(${x} ${y}) scale(${count === 1 ? 3.4 : count <= 3 ? 1.65 : outlined ? 0.87 : bold ? 1 : 0.88}) rotate(${y! > 100 ? 180 : 0})`}
     />
   ));
 }
@@ -151,7 +162,14 @@ function Reverse({ design }: { design: string }) {
           height="32"
           style={{ fill: classic ? "white" : pink }}
         >
-          {classic ? (
+          {isExperiment(design) ? (
+            <Experiment
+              design={design}
+              name="back"
+              shape={shapes.spade!}
+              color={ink}
+            />
+          ) : classic ? (
             <path
               stroke="white"
               fill="none"
@@ -196,18 +214,94 @@ function Reverse({ design }: { design: string }) {
   );
 }
 
-export function Card({
+export const selectedDeck = "wild-wink";
+export const packDesigns = [selectedDeck, "wild-wink-line"] as const;
+const suits: Suit[] = ["Clubs", "Diamonds", "Hearts", "Spades"];
+const ranks: Rank[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+const rankNames = [
+  "Ace",
+  "Two",
+  "Three",
+  "Four",
+  "Five",
+  "Six",
+  "Seven",
+  "Eight",
+  "Nine",
+  "Ten",
+  "Jack",
+  "Queen",
+  "King",
+];
+export const cardPack: GameCard[] = [
+  ...suits.flatMap((suit) =>
+    ranks.map((rank) => ({
+      kind: "standard" as const,
+      id: `${suit}-${rank}`,
+      suit,
+      rank,
+    })),
+  ),
+  { kind: "joker", id: "Joker-1" },
+  { kind: "joker", id: "Joker-2" },
+];
+
+export function PackCard({
+  card,
+  design = selectedDeck,
+  size = "local",
+}: {
+  card: GameCard | "back";
+  design?: (typeof packDesigns)[number];
+  size?: "local" | "opponent" | "large";
+}) {
+  if (card === "back" || card.kind === "joker")
+    return (
+      <Card
+        name={card === "back" ? "back" : "joker"}
+        design={design}
+        size={size}
+      />
+    );
+  const { rank, suit } = card;
+  const name =
+    rank === 1
+      ? "A"
+      : rank === 11
+        ? "J"
+        : rank === 12
+          ? "Q"
+          : rank === 13
+            ? "K"
+            : String(rank);
+  return (
+    <Face
+      name={name}
+      suit={suit.toLowerCase().slice(0, -1)}
+      label={`${rankNames[rank - 1]} of ${suit.toLowerCase()}`}
+      design={design}
+      size={size}
+    />
+  );
+}
+
+type PrintProps = { name: string; design: string; size: string };
+
+export function Card(props: PrintProps) {
+  const { label, suit } = samples.find((s) => s.id === props.name)!;
+  return <Face {...props} label={label} suit={suit} />;
+}
+
+function Face({
   name,
   design,
   size,
-}: {
-  name: string;
-  design: string;
-  size: string;
-}) {
-  const { label, suit } = samples.find((s) => s.id === name)!;
+  label,
+  suit,
+}: PrintProps & { label: string; suit: string }) {
   const character = ["J", "Q", "K", "joker"].includes(name);
   const outlined = design.endsWith("-line");
+  const experimental = isExperiment(design);
   const hybrid = design.startsWith("blend") || design.startsWith("wild");
   const wildCourt = design.startsWith("wild") && character;
   const classic = design === "classic",
@@ -250,7 +344,7 @@ export function Card({
           {...suitStyle}
           d={shape}
           transform={
-            hybrid && character
+            (hybrid && character) || experimental
               ? "translate(-4 28) scale(.7)"
               : "translate(0 29) scale(.82)"
           }
@@ -271,13 +365,13 @@ export function Card({
       fontFamily={
         classic
           ? "Georgia, serif"
-          : bold || pop || hybrid
+          : bold || pop || hybrid || experimental
             ? "Coiny, sans-serif"
             : ticket
               ? "monospace"
               : "Arial, sans-serif"
       }
-      fontWeight={bold || pop || hybrid ? 400 : 900}
+      fontWeight={bold || pop || hybrid || experimental ? 400 : 900}
       fill={color}
     >
       <rect
@@ -294,6 +388,14 @@ export function Card({
         <Reverse design={hybrid ? "bold" : design} />
       ) : (
         <>
+          {experimental && (
+            <Experiment
+              design={design}
+              name={name}
+              shape={shape}
+              color={color}
+            />
+          )}
           {ticket && (
             <>
               <path fill={pink} d="M5 71H135V129H5Z" />

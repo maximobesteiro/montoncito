@@ -150,6 +150,13 @@ body:has(.studio-restore) nextjs-portal {
   font-weight: 700;
 }
 
+.deck-sheet summary {
+  cursor: pointer;
+  padding: 10px;
+  min-height: 44px;
+  text-decoration: underline;
+}
+
 .deck-sheet figure {
   width: min(100%, 600px);
   margin: auto;
