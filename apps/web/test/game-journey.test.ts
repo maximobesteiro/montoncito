@@ -238,9 +238,12 @@ it.each([320, 1440])(
       const foundation = page.getByRole("link", { name: /Studio foundation/ });
       await foundation.waitFor();
       expect(await foundation.innerText()).toContain("Selected");
-      expect(await page.getByRole("link").count()).toBe(4);
-      expect(await page.getByText("Upcoming", { exact: true }).count()).toBe(4);
-      await page.getByRole("link", { name: /Game components Selected/ }).waitFor();
+      expect(await page.getByRole("link").count()).toBe(5);
+      expect(await page.getByText("Upcoming", { exact: true }).count()).toBe(3);
+      await page.getByRole("link", { name: /Board layout Selected/ }).waitFor();
+      await page
+        .getByRole("link", { name: /Game components Selected/ })
+        .waitFor();
       await page.getByRole("link", { name: "Playground" }).waitFor();
       await fits();
       if (touch) await foundation.tap();
@@ -411,8 +414,18 @@ it.each([320, 1440])(
       await compare.selectOption("progress");
       await fits();
       await component.selectOption("build");
+      expect(await variant.inputValue()).toBe("pointer");
       await preview.getByText("As 7").waitFor();
       await preview.getByRole("figure", { name: /New Build pile/ }).waitFor();
+      await page.getByLabel("Effective rank").selectOption("3");
+      for (const style of ["caption", "tint", "number"]) {
+        await compare.selectOption(style);
+        expect(await preview.getByText("As 3", { exact: true }).count()).toBe(2);
+        await fits();
+      }
+      await page.getByLabel("Top card").selectOption("natural");
+      expect(await preview.getByText("As 3").count()).toBe(0);
+      await compare.selectOption("");
       await page.getByLabel("Top card").selectOption("king");
       await page.getByLabel("Effective rank").selectOption("11");
       await preview.getByText("As 11").waitFor();
@@ -519,7 +532,8 @@ it.each([320, 1440])(
       expect(await deck.inputValue()).toBe("wild-wink-line");
       await open(button("Reset"));
       expect(await choice("Stock").inputValue()).toBe("physical");
-      expect(await choice("Build").inputValue()).toBe("stamp");
+      expect(await choice("Build").inputValue()).toBe("pointer");
+      expect(await choice("Layout").inputValue()).toBe("compact");
       expect(await choice("Discard").inputValue()).toBe("direct");
       expect(await choice("Hand").inputValue()).toBe("arc");
       expect(await choice("Opponent").inputValue()).toBe("row");
@@ -536,6 +550,157 @@ it.each([320, 1440])(
   },
   20_000,
 );
+
+it("compares Studio board layouts with the same cards and a single reachable board", async () => {
+  const page = await browser.newPage({
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  page.setDefaultTimeout(3000);
+  const board = page.getByRole("region", { name: "Game board" });
+  const own = board.getByRole("region", { name: "Your cards" });
+  const rivals = board.getByRole("group", { name: "Opponents" });
+  const chat = page.getByRole("button", { name: "Chat", exact: true });
+  const bounds = (locator: Locator) =>
+    locator.evaluate((el) => {
+      const { x, y, right, bottom, height } = el.getBoundingClientRect();
+      return { x, y, right, bottom, height };
+    });
+  const visit = (query: string) =>
+    page.goto(`http://localhost:4173/studio/layout?${query}`);
+  try {
+    await page.route("http://localhost:4173/**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<meta charset="utf-8"><style>${css}</style><div id="root"></div><script src="/journey.js"></script>`,
+      }),
+    );
+    await page.route("**/journey.js", (route) =>
+      route.fulfill({ contentType: "text/javascript", body: script }),
+    );
+    for (const [width, height] of [
+      [1440, 900],
+      [1280, 640],
+      [1024, 768],
+      [1023, 768],
+      [768, 1024],
+      [320, 568],
+      [667, 375],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await visit("variant=compact&scenario=names&clean=1");
+      for (const variant of ["compact", "first", "table", "adaptive"]) {
+        await page.waitForURL(
+          (url) => url.searchParams.get("variant") === variant,
+        );
+        await board.waitFor();
+        expect(
+          await board.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+        const area = await bounds(own);
+        const first = await bounds(
+          rivals.getByRole("region", { name: "Opponent" }).first(),
+        );
+        const toggle = await bounds(chat);
+        if (variant === "table") expect(first.y).toBeLessThan(area.y);
+        else if (width < 1024)
+          expect(first.y).toBeGreaterThanOrEqual(area.bottom);
+        else {
+          expect(first.x).toBeGreaterThan(area.right);
+          expect(toggle.y < first.y).toBe(variant === "compact");
+        }
+        if (width < 1024) expect(toggle.y).toBe((await bounds(board)).bottom);
+        const hand = own.getByRole("group", { name: "Your Hand" });
+        const before = await bounds(hand);
+        if (variant === "compact" && width === 320) {
+          const builds = board.getByRole("region", { name: "Shared Build piles" });
+          const rows = await builds.getByRole("figure").evaluateAll((piles) =>
+            piles.map((pile) => pile.getBoundingClientRect().top),
+          );
+          expect(rows).toHaveLength(5);
+          expect(new Set(rows).size).toBe(1);
+          expect(before.bottom).toBeLessThanOrEqual(toggle.y);
+        }
+        const owner = await board.getByRole("status").innerText();
+        await page.getByRole("button", { name: /Next turn/ }).press("Enter");
+        expect(await bounds(hand)).toEqual(before);
+        expect(await board.getByRole("status").innerText()).not.toBe(owner);
+        await page.keyboard.press("ArrowRight");
+      }
+    }
+    await visit("variant=compact&scenario=dense&clean=1");
+    const last = board.getByRole("figure", { name: /New Build/ });
+    expect(
+      await board
+        .getByRole("figure", { name: "Build pile", exact: true })
+        .count(),
+    ).toBe(24);
+    await last.scrollIntoViewIfNeeded();
+    expect((await bounds(last)).bottom).toBeLessThanOrEqual(
+      (await bounds(chat)).y,
+    );
+    await chat.tap();
+    await page.getByRole("dialog", { name: "Chat" }).waitFor();
+    await page.keyboard.press("Escape");
+    expect(await chat.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const build of ["tab", "pointer"]) {
+      await page.goto(
+        `http://localhost:4173/studio/playground?build=${build}&layout=compact&viewport=phone&scenario=dense`,
+      );
+      const piles = board.getByRole("figure", { name: "Build pile", exact: true });
+      // Check the exposed edge beside the label, below the face of the card.
+      const showsStack = (pile: Locator) =>
+        pile.evaluate((figure) => {
+          const face = figure.querySelector("svg")!.getBoundingClientRect();
+          const edge = document.elementFromPoint(face.left + 1, face.bottom + 5);
+          return (
+            edge !== figure && figure.contains(edge) && !edge?.closest("figcaption")
+          );
+        });
+      expect(await showsStack(piles.nth(7))).toBe(false); // Ace
+      expect(await showsStack(piles.nth(2))).toBe(true); // King as 10
+      for (const index of [1, 2]) {
+        const pile = piles.nth(index);
+        const card = await bounds(pile.getByRole("img"));
+        const label = await bounds(pile.getByText(/^As /));
+        const next = await bounds(piles.nth(index + 5).getByRole("img"));
+        expect(label.y).toBeGreaterThanOrEqual(card.bottom);
+        expect(label.y - card.bottom).toBeLessThan(next.y - label.bottom);
+        expect(label.x).toBeGreaterThanOrEqual(card.x);
+        expect(label.right).toBeLessThanOrEqual(card.right);
+      }
+    }
+    await visit(
+      "variant=compact&scenario=histories&viewport=phone&players=three&piles=two",
+    );
+    const collapse = own.getByRole("button", { name: /Show less/ });
+    await collapse.first().waitFor();
+    expect(await collapse.count()).toBe(2);
+    const expanded = await bounds(own);
+    await collapse.first().tap();
+    await collapse.first().tap();
+    expect((await bounds(own)).height).toBeLessThan(expanded.height);
+    await page.getByRole("link", { name: "Open in Playground" }).click();
+    await page.reload();
+    await collapse.first().waitFor();
+    expect(await rivals.getByRole("region", { name: "Opponent" }).count()).toBe(
+      2,
+    );
+    await visit("variant=compact&scenario=finish&clean=1");
+    const nearWin = rivals.getByRole("figure", {
+      name: "Stock pile, 1 card",
+      exact: true,
+    });
+    const start = await bounds(nearWin);
+    await chat.press("Enter");
+    expect((await bounds(nearWin)).y).toBeLessThan(start.y);
+  } finally {
+    await page.close();
+  }
+}, 30_000);
 
 it("Casual Game creates a public default Lobby, joins it live, recovers a ready member and retains host start", async () => {
   await server.restart();

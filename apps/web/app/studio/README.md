@@ -34,7 +34,7 @@ as the Playground default. No production integration.
 
 ## Selected Game components and Playground (#134)
 
-The [approved family](http://localhost:3000/studio/playground?variant=wild-wink&stock=physical&build=stamp&discard=direct&hand=arc&opponent=row&clean=1)
+The [original Study 02 family](http://localhost:3000/studio/playground?variant=wild-wink&stock=physical&build=stamp&discard=direct&hand=arc&opponent=row&layout=pieces&clean=1)
 uses Physical Stack, Rank stamp, Cascade · Tap stack, Wide fan at
 available width and Name strip without an opponent Hand count. Progress Stack
 and Progress track remain in Components only. Cascade shows all local cards
@@ -54,34 +54,70 @@ Show all remains available as an alternative. Selecting
 local cards only demonstrates their exposed hit areas; previews do not
 submit Actions or simulate a Turn.
 
+Study 03 replaces Rank stamp with **Soft label · Pointer** for all subsequent
+studies. The original selection stays pinned at `a47d1b8` (#134).
+Compare [Rank stamp and Plain caption](http://localhost:3000/studio/components?component=build&variant=stamp&compare=caption&rank=3)
+or [Soft label and Rank only](http://localhost:3000/studio/components?component=build&variant=tint&compare=number&rank=3).
+Check the candidates in [Compact](http://localhost:3000/studio/playground?layout=compact&build=caption)
+using the Build selector. Rank stamp remains the pinned Study 02 default.
+On the dense 320px board, compare [Soft label](http://localhost:3000/studio/playground?layout=compact&viewport=phone&scenario=dense&build=tint),
+[Tab](http://localhost:3000/studio/playground?layout=compact&viewport=phone&scenario=dense&build=tab)
+and [Pointer](http://localhost:3000/studio/playground?layout=compact&viewport=phone&scenario=dense&build=pointer).
+Tab meets the card edge. Pointer uses a subtle cream label with a continuous
+1px black outline. The tip ties the effective rank to the pile above it even
+when Builds wrap. Keep the exposed stack layers visible at higher ranks.
+
 Open in Playground carries the primary variant from Components or a compatible
 full pack from Deck. [Try a mixed configuration](http://localhost:3000/studio/playground?variant=wild-wink-line&stock=counter&discard=cascade&hand=fan&opponent=side).
 All listed pieces can be combined. Reset restores the approved pieces
 and the approved Deck. Links restore selectors; taps, inspection toggles and
 the completion demonstration are local to the preview.
 
-## Board layout (#137)
+## Selected Board layout (#137)
 
-1. Discuss directions before moving Layout to `Exploring`. Reuse `Stock`,
-   `Build`, `NewBuild`, `Discard`, `Hand` and `Opponent` from `Pieces.tsx`.
-   The Playground in `Components.tsx` demonstrates composition. Its fixtures
-   have fixed cards and one Match Nickname; parameterize them for crowded
-   scenarios. Keep the approved defaults and earlier studies reproducible.
-   Check long histories, inspection discoverability and reflow. Only the
-   playable Discard top lifts on selection. Preserve the 44px inspection area.
-2. Wrap the local fixture in `Review`. Supply unique stable `id` values,
-   English `label` values and a `baseline` matching one ID. Render one preview
-   root per variant via the child function. Keep IDs stable when renaming
-   labels or changing order. Unknown variants fall back to the baseline.
-3. Use `canCompare(left, right)` to allow only supported pairs, or return
-   false for a single preview. Unknown, duplicate and unsupported comparisons
-   are ignored. Pass `settings` to `Review` for URL-backed selectors. The
-   first option is the default. Verify links, unsupported choices and reset.
-4. Exercise links and controls in `test/game-journey.test.ts` at desktop and
-   touch widths. Advance to `Refining` for finalists. After maintainer approval,
-   mark `Selected`, add a compact `preview` to the archive entry, and set the
-   approved baseline. Record the pinned commit, URL, rationale, limitations
-   and compatible exports in the study issue and #133. Brief the next study.
+**[A · Compact](http://localhost:3000/studio/layout?variant=compact&clean=1)**
+keeps Builds, Stock and Hand, then Discards in a predictable order across
+screen sizes. Desktop Chat sits above opponents. Below 1024px opponents
+follow local Discards and Chat opens from a reserved dock. Start with
+the [full table on a short laptop](http://localhost:3000/studio/layout?variant=compact&scenario=full&viewport=laptop&clean=1).
+Use Left/Right outside selectors to switch layouts at the same width. Available
+space follows the preview; Clean view gives it the whole browser. Fixed sizes
+preserve card dimensions, so an oversized preview can require panning. Use
+Next turn to cycle seats. Tap covered cards to inspect, or use Tab and Enter.
+Chat has sample messages only. The link captures selectors; inspection, Turn,
+selection and Chat are temporary. Open in Playground carries the scenario and
+layout. Pieces only preserves the Study 02 reference.
+
+With four players, four Discard piles and Chat open at 1280 × 640 in Chromium:
+
+| Layout | First view and trade-off |
+| --- | --- |
+| A · Compact | Chat comes first. The whole local area and one rival Stock count fit. |
+| B · Players first | Two rival counts fit. Chat moves below the third opponent. Below 1024px this matches A. |
+| C · Across the table | All three counts fit above Builds. Local Discards extend below the fold. Inspecting a rival can push play down. |
+| D · Adaptive | Two counts fit. Moving local Discards alongside the Hand saves about 172px of height and increases sideways reach. |
+
+D puts one opponent above play when space permits. With more opponents it
+uses the side column on desktop. On narrow boards with rivals below play,
+a Stock summary abbreviates names. Check [close finishes](http://localhost:3000/studio/layout?variant=adaptive&viewport=phone&scenario=finish),
+[landscape](http://localhost:3000/studio/layout?variant=adaptive&viewport=landscape),
+[24 Builds](http://localhost:3000/studio/layout?scenario=dense) and
+[expanded histories](http://localhost:3000/studio/layout?scenario=histories&viewport=phone).
+On a [320px phone](http://localhost:3000/studio/layout?variant=compact&viewport=phone&clean=1),
+A reclaims the outer gutters and reduces the gap between Builds to 6px.
+Four Builds plus New Build fit on one row at the approved card size. Compare
+B for the original phone spacing. Dense Builds still wrap. Scenarios exercise
+geometry and can repeat cards; they do not simulate legal Action sequences.
+
+## Themes and surfaces (#139)
+
+Discuss color directions before moving Themes to Exploring. Reuse `Board`,
+`selectedLayout` and `boardSettings` from `Board.tsx` with the approved
+[Playground defaults](http://localhost:3000/studio/playground?layout=compact&build=pointer&clean=1).
+Keep the same seven scenarios, card sizes and Turn geometry. Preserve Pointer,
+both full packs and the existing archive links. Test contrast in Light, Dark
+and grayscale, including the dense phone case. Check inspection discovery,
+Hand reach and Chat safe areas on physical phones.
 
 Foundation has no Playground exports. Chromium touch emulation leaves physical
 comfort for device review.

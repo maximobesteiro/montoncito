@@ -1,0 +1,299 @@
+.studio-preview:has(.board-stage) {
+  height: 100dvh;
+  min-height: 0;
+  overflow: auto;
+  position: sticky;
+  top: 0;
+  background: #d6d3d0;
+}
+.studio-review:has(.board-stage) aside {
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+.board-stage {
+  display: flex;
+  min-height: 100%;
+}
+.board-frame {
+  container-type: size;
+  position: relative;
+  flex: none;
+  margin: auto;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #efede9;
+  text-align: center;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.board-frame h2 {
+  font: 700 14px/1.3 var(--font-geist-sans, sans-serif);
+}
+.board-frame svg {
+  position: relative;
+  display: block;
+}
+.board-frame button {
+  cursor: pointer;
+}
+.board-scores {
+  display: none;
+}
+.board-frame button:not(.piece-source) {
+  min-height: 44px;
+}
+.board-header,
+.board-builds header,
+.board-chat button,
+.board-frame dialog button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: 12px;
+}
+.board-header {
+  background: var(--paper);
+  border-bottom: 2px solid;
+}
+.board-header strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-header button {
+  flex: none;
+  text-decoration: underline;
+}
+.studio-review:has(.board-stage) .studio-restore {
+  top: 0;
+  right: 0;
+  font-size: 12px;
+}
+.studio-restore + .studio-preview .board-header {
+  padding-right: 142px;
+}
+.board-scroll {
+  --space: 12px;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  padding: var(--space);
+  align-items: start;
+  align-content: start;
+  gap: var(--space);
+}
+.studio .board-scroll:focus-visible {
+  outline-offset: -3px;
+}
+.board-play,
+.board-side,
+.board-rivals,
+.board-own {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space);
+  align-items: start;
+}
+.board-play {
+  container-type: inline-size;
+}
+.board-scroll > .board-rivals {
+  grid-column: 1/-1;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+.board-builds {
+  background: #e2d9c6;
+  padding: var(--space);
+}
+.board-builds header {
+  padding: 0;
+  margin-bottom: 14px;
+  text-align: left;
+}
+.board-builds [role="status"] {
+  display: grid;
+  text-align: right;
+  max-width: 56%;
+}
+.board-builds header strong {
+  grid-area: 1/1;
+  align-self: center;
+  justify-self: end;
+  background: var(--pink);
+  padding: 2px 6px;
+}
+.board-builds [role="status"] > [aria-hidden="true"] {
+  visibility: hidden;
+}
+.board-builds .piece-row,
+.board-own .piece-row {
+  gap: 14px;
+}
+.board-own,
+.board-frame .piece-seat {
+  background: #fffaf0;
+  padding: var(--space);
+}
+.board-frame [data-turn="true"] {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+.board-frame .piece-name strong {
+  max-width: calc(100% - 54px);
+  text-align: left;
+}
+.board-frame .piece-name {
+  min-height: 22px;
+}
+.board-frame .piece-public,
+.board-frame .piece-local {
+  margin-inline: auto;
+}
+.board-frame .piece-public {
+  width: min(100%, 300px);
+}
+.board-scroll > .board-rivals > :only-child {
+  width: min(100%, 420px);
+  justify-self: center;
+}
+.board-own h2 {
+  margin-bottom: 18px;
+}
+.board-frame .piece-local h2 {
+  margin-bottom: 12px;
+}
+.board-chat,
+.board-frame dialog {
+  border: 2px solid;
+  background: #fffaf0;
+  color: var(--ink);
+}
+.board-chat button,
+.board-dock,
+.board-frame dialog button {
+  background: var(--paper);
+  font-weight: 750;
+  width: 100%;
+}
+.board-messages {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  text-align: left;
+  border-top: 1px dashed;
+  max-height: 40cqh;
+  overflow: auto;
+}
+.board-messages strong {
+  display: block;
+}
+.board-dock {
+  display: none;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 2px solid;
+  z-index: 3;
+}
+.board-frame .board-dock {
+  min-height: calc(44px + env(safe-area-inset-bottom));
+  anchor-name: --chat-dock;
+}
+.board-frame dialog {
+  margin: auto auto 0;
+  width: min(420px, 100cqw);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@supports (position-anchor: --chat-dock) {
+  .board-frame dialog {
+    position-anchor: --chat-dock;
+    inset: auto auto anchor(bottom) anchor(center);
+    transform: translateX(-50%);
+  }
+}
+.board-frame dialog::backdrop {
+  background: #22131b80;
+}
+@container (max-width: 1023px) {
+  .board-scores {
+    display: flex;
+    gap: 8px;
+  }
+  .board-scores > span {
+    display: flex;
+    gap: 4px;
+    flex: 1;
+    min-width: 0;
+    justify-content: center;
+  }
+  .board-scores span span {
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .board-scores b {
+    flex: none;
+    white-space: nowrap;
+  }
+  .board-scroll {
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: calc(44px + env(safe-area-inset-bottom));
+  }
+  .board-chat {
+    display: none;
+  }
+  .board-dock {
+    display: block;
+  }
+  .board-side,
+  .board-side .board-rivals {
+    display: contents;
+  }
+}
+@container (max-width: 479px) {
+  .board-scroll {
+    --space: 8px;
+  }
+  .board-frame .piece-local {
+    gap: 12px;
+  }
+  .board-own .piece-row {
+    gap: 10px;
+  }
+}
+/* Five 56px slots, four gaps and 8px of inner padding per side. */
+@container (max-width: 367px) {
+  [data-layout="compact"] .board-scroll {
+    padding-inline: 0;
+  }
+  [data-layout="compact"] .piece-local {
+    padding-inline: 8px;
+  }
+  [data-layout="compact"] .board-builds .piece-row {
+    column-gap: clamp(6px, (100cqw - 296px) / 4, 14px);
+  }
+}
+@container (width >= 730px) {
+  [data-layout="adaptive"] .board-own {
+    grid-template-columns: minmax(0, 1.3fr) minmax(280px, 1fr);
+  }
+}
+@container (min-width: 640px) and (max-height: 499px) {
+  [data-layout="adaptive"] .board-play {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .studio-review:has(.board-stage) aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studio-preview:has(.board-stage) {
+    flex: none;
+  }
+}

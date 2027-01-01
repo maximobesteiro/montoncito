@@ -83,7 +83,10 @@ export function Review<Key extends string = never>({
   settings?: Record<Key, Setting>;
   variantLabel?: string;
   group?: Setting & { value: string; name: string };
-  playgroundLink?: (id: string) => string | undefined;
+  playgroundLink?: (
+    id: string,
+    values: Record<Key, string>,
+  ) => string | undefined;
   explainFallback?: boolean;
   children: (variant: Variant, values: Record<Key, string>) => ReactNode;
   canCompare?: (left: Variant, right: Variant) => boolean;
@@ -109,7 +112,7 @@ export function Review<Key extends string = never>({
     ((query.has("variant") && query.get("variant") !== active.id) ||
       keys.some((key) => query.has(key) && query.get(key) !== values[key]));
   const clean = !fallback && query.get("clean") === "1";
-  const href = playgroundLink?.(active.id);
+  const href = playgroundLink?.(active.id, values);
   const toggle = useRef<HTMLButtonElement>(null);
   const wasClean = useRef(clean);
   useEffect(() => {
@@ -145,6 +148,7 @@ export function Review<Key extends string = never>({
     function keydown(event: KeyboardEvent) {
       if (
         event.defaultPrevented ||
+        document.querySelector(".studio dialog[open]") ||
         event.altKey ||
         event.metaKey ||
         event.ctrlKey ||

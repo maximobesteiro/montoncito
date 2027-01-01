@@ -134,7 +134,7 @@
   flex-wrap: nowrap;
 }
 .piece-count[data-treatment="counter"],
-.piece-rank strong {
+.piece-rank:is([data-rank-style="stamp"], [data-rank-style="track"]) strong {
   background: var(--pink);
   border: 2px solid;
   box-shadow: 2px 2px var(--ink);
@@ -146,6 +146,55 @@
 .piece-rank {
   display: grid;
   gap: 8px;
+}
+.piece-rank:not([data-rank-style="stamp"], [data-rank-style="track"]) strong {
+  color: #574952;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.piece-rank:is(
+    [data-rank-style="tint"],
+    [data-rank-style="tab"],
+    [data-rank-style="pointer"]
+  )
+  strong {
+  padding-inline: 7px;
+  border-radius: 4px;
+  background: #fff3cc;
+}
+.piece-rank[data-rank-style="tab"] strong {
+  position: relative;
+  margin-top: -18px;
+  border-radius: 0 0 5px 5px;
+}
+.piece-rank[data-rank-style="pointer"] strong {
+  position: relative;
+  margin-top: -6px;
+  border: 1px solid #000;
+}
+.piece-rank[data-rank-style="pointer"] strong::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  transform: translateX(-50%) rotate(45deg);
+  border-top: inherit;
+  border-left: inherit;
+  background: inherit;
+}
+.piece-rank[data-rank-style="number"] strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.piece-rank[data-rank-style="number"] strong::before,
+.piece-rank[data-rank-style="number"] strong::after {
+  content: "";
+  width: 10px;
+  border-top: 1px solid #94858c;
 }
 .piece-sheet meter {
   appearance: none;

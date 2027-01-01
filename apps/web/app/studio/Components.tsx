@@ -1,5 +1,6 @@
 import { useSearchParams } from "next/navigation";
 import { Review } from "./Review";
+import { Board, layouts, boardSettings, selectedBuild } from "./Board";
 import { packDesigns, selectedDeck } from "./Print";
 import { Build, Discard, Hand, NewBuild, Opponent, Stock } from "./Pieces";
 
@@ -12,7 +13,14 @@ const pieces = {
     ["physical", "Physical Stack"],
     ["counter", "Printed Counter"],
   ]),
-  build: choices("Build", [["stamp", "Rank stamp"]]),
+  build: choices("Build", [
+    [selectedBuild, "Soft label · Pointer"],
+    ["stamp", "Rank stamp"],
+    ["caption", "Plain caption"],
+    ["tint", "Soft label"],
+    ["tab", "Soft label · Tab"],
+    ["number", "Rank only"],
+  ]),
   discard: choices("Discard", [
     ["direct", "Cascade · Tap stack"],
     ["cascade", "Cascade · Show all"],
@@ -198,12 +206,28 @@ export function Playground() {
         label: id === selectedDeck ? "Wink Court" : "Wink Court · Outline",
       }))}
       baseline={selectedDeck}
-      settings={pieces}
+      settings={{
+        ...pieces,
+        layout: {
+          label: "Layout",
+          options: [...layouts, { id: "pieces", label: "Pieces only" }],
+        },
+        ...boardSettings,
+      }}
       canCompare={() => false}
       explainFallback
     >
       {({ id }, values) => {
         const design = packDesigns.find((d) => d === id)!;
+        if (values.layout !== "pieces")
+          return (
+            <Board
+              key={id + JSON.stringify(values)}
+              layout={values.layout}
+              values={values}
+              design={design}
+            />
+          );
         return (
           <article
             className="piece-sheet piece-play"

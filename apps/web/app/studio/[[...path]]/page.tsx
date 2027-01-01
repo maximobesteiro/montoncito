@@ -9,6 +9,8 @@ import { Components, Playground } from "../Components";
 import { PackCard, cardPack } from "../Print";
 import "../studio.css";
 import "../pieces.css";
+import { Layout } from "../Board";
+import "../board.css";
 
 type Study = {
   slug: string;
@@ -40,7 +42,21 @@ const studies: Study[] = [
       </div>
     ),
   },
-  { slug: "layout", title: "Board layout", status: "Upcoming" },
+  {
+    slug: "layout",
+    title: "Board layout",
+    status: "Selected",
+    preview: (
+      <svg aria-hidden="true" width="56" height="44" viewBox="0 0 56 44">
+        <g stroke="currentColor" strokeWidth="2" fill="#fff9e6">
+          <rect x="1" y="2" width="34" height="15" rx="2" />
+          <rect x="1" y="21" width="34" height="21" rx="2" />
+          <rect x="39" y="2" width="16" height="40" rx="2" />
+          <path d="M39 18h16M8 6v7m7-7v7m7-7v7m-14 13v10m9-7v7m5-7v7m5-7v7" />
+        </g>
+      </svg>
+    ),
+  },
   { slug: "themes", title: "Themes and surfaces", status: "Upcoming" },
   { slug: "motion", title: "Interaction and motion", status: "Upcoming" },
   { slug: "game", title: "Game room", status: "Upcoming" },
@@ -105,6 +121,10 @@ export default function Studio() {
       <title>Game room Studio · Montoncito</title>
       {!slug ? (
         <Archive />
+      ) : slug === "layout" ? (
+        <Suspense>
+          <Layout />
+        </Suspense>
       ) : slug === "components" || slug === "playground" ? (
         <Suspense>
           {slug === "components" ? <Components /> : <Playground />}

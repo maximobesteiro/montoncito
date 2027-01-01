@@ -46,10 +46,11 @@ function Source({
 
 export function Stock({
   count,
+  face,
   variant,
   opponent,
   design,
-}: Piece & { count: number }) {
+}: Piece & { count: number; face?: string }) {
   const layers =
     count === 1 ? 0 : variant === "counter" ? 1 : Math.ceil(count / 5);
   return (
@@ -62,7 +63,7 @@ export function Stock({
       <div className="piece-stack">
         <Layers count={layers} />
         <Source
-          face={card(opponent ? "Clubs-4" : "Hearts-7")}
+          face={card(face ?? (opponent ? "Clubs-4" : "Hearts-7"))}
           opponent={opponent}
           design={design}
         />
@@ -113,8 +114,15 @@ export function Build({
             <Layers count={Math.floor(rank / 3)} />
             <PackCard card={face} design={design} />
           </div>
-          <figcaption className="piece-rank">
-            {top !== "natural" && <strong>As {rank}</strong>}
+          <figcaption className="piece-rank" data-rank-style={variant}>
+            {top !== "natural" && (
+              <strong>
+                <span className={variant === "number" ? "sr-only" : undefined}>
+                  As{" "}
+                </span>
+                {rank}
+              </strong>
+            )}
             {variant === "track" && (
               <meter aria-label="Build progress" value={rank} max={12} />
             )}
@@ -142,7 +150,17 @@ const histories = [
     "Spades-5",
     "Hearts-4",
   ],
-  ["Spades-12", "Diamonds-4", "Clubs-2"],
+  [
+    "Spades-12",
+    "Diamonds-4",
+    "Clubs-2",
+    "Hearts-8",
+    "Clubs-3",
+    "Diamonds-5",
+    "Hearts-10",
+    "Spades-2",
+    "Clubs-7",
+  ],
   ["Hearts-11", "Clubs-9", "Spades-6"],
   ["Clubs-1", "Hearts-2"],
 ];
@@ -313,7 +331,17 @@ export function Opponent({
   discard = "direct",
   turn,
   piles = 3,
+  name = "Valentina",
+  remaining = 10,
+  stockFace,
+  counts = [6, 0, 1, 2],
+  expanded,
 }: Piece & {
+  name?: string;
+  remaining?: number;
+  stockFace?: string;
+  counts?: number[];
+  expanded?: boolean;
   stock?: string;
   discard?: string;
   turn: boolean;
@@ -327,16 +355,23 @@ export function Opponent({
       data-seat={variant}
     >
       <div className="piece-name">
-        <strong>Valentina</strong>
+        <strong>{name}</strong>
         {turn && <b>Turn</b>}
       </div>
       <div className="piece-row piece-public">
-        <Stock count={10} variant={stock} design={design} opponent />
+        <Stock
+          count={remaining}
+          face={stockFace}
+          variant={stock}
+          design={design}
+          opponent
+        />
         <section>
           <strong>Discard piles</strong>
           <div className="piece-row">
-            {[6, 0, 1, 2].slice(0, piles).map((count, index) => (
+            {counts.slice(0, piles).map((count, index) => (
               <Discard
+                expanded={expanded}
                 key={index}
                 index={index}
                 count={count}
