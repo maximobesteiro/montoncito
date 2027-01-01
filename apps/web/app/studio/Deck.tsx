@@ -60,6 +60,11 @@ export function Deck() {
       title="Deck"
       variants={directions}
       baseline={selectedDeck}
+      playgroundLink={(id) =>
+        packDesigns.some((pack) => pack === id)
+          ? `/studio/playground?variant=${id}`
+          : undefined
+      }
       settings={settings}
     >
       {({ id, label }, { card, size, overlap }) => {

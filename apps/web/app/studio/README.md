@@ -32,12 +32,43 @@ Only `wild-wink` and `wild-wink-line` support the full pack. Other studies of
 the artwork use nine samples and stay in the archive. Keep the approved design
 as the Playground default. No production integration.
 
-## Add Game components and Playground (#134)
+## Selected Game components and Playground (#134)
 
-1. Discuss directions first. In `[[...path]]/page.tsx`, change `components`
-   to `Exploring` and render its component inside `Suspense`, following `Deck`.
-   Add `/studio/playground` and replace the availability note with its link.
-   Leave subsequent studies `Upcoming`.
+The [approved family](http://localhost:3000/studio/playground?variant=wild-wink&stock=physical&build=stamp&discard=direct&hand=arc&opponent=row&clean=1)
+uses Physical Stack, Rank stamp, Cascade · Tap stack, Wide fan at
+available width and Name strip without an opponent Hand count. Progress Stack
+and Progress track remain in Components only. Cascade shows all local cards
+from 1024px, six below that width and three for opponents at any width,
+including the top. A few offset edges behind the oldest visible card mark
+hidden history. Expand to reveal it at the same spacing. Compare
+[Show all and Tap stack](http://localhost:3000/studio/components?component=discard&view=six&variant=cascade&compare=direct)
+with View set to six local cards or three opponent cards. Tap stack reserves
+the exposed history for inspection and the local top for selection.
+
+Compare [Stock treatments](http://localhost:3000/studio/components?variant=physical&compare=counter)
+or use Component to switch to Build, Discard, Hand or Opponent. Both previews
+use the same fixtures. Build shows a wild card's effective rank without a
+next-rank hint, per maintainer feedback. Set rank 11 and use Play Q to see
+the pile clear. Tap the covered cards to inspect longer Discard histories.
+Show all remains available as an alternative. Selecting
+local cards only demonstrates their exposed hit areas; previews do not
+submit Actions or simulate a Turn.
+
+Open in Playground carries the primary variant from Components or a compatible
+full pack from Deck. [Try a mixed configuration](http://localhost:3000/studio/playground?variant=wild-wink-line&stock=counter&discard=cascade&hand=fan&opponent=side).
+All listed pieces can be combined. Reset restores the approved pieces
+and the approved Deck. Links restore selectors; taps, inspection toggles and
+the completion demonstration are local to the preview.
+
+## Board layout (#137)
+
+1. Discuss directions before moving Layout to `Exploring`. Reuse `Stock`,
+   `Build`, `NewBuild`, `Discard`, `Hand` and `Opponent` from `Pieces.tsx`.
+   The Playground in `Components.tsx` demonstrates composition. Its fixtures
+   have fixed cards and one Match Nickname; parameterize them for crowded
+   scenarios. Keep the approved defaults and earlier studies reproducible.
+   Check long histories, inspection discoverability and reflow. Only the
+   playable Discard top lifts on selection. Preserve the 44px inspection area.
 2. Wrap the local fixture in `Review`. Supply unique stable `id` values,
    English `label` values and a `baseline` matching one ID. Render one preview
    root per variant via the child function. Keep IDs stable when renaming

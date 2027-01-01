@@ -225,7 +225,7 @@ it.each([320, 1440])(
       await page.route("http://localhost:4173/**", (route) =>
         route.fulfill({
           contentType: "text/html",
-          body: `<style>${css}</style><div id="root"></div><script src="/journey.js"></script>`,
+          body: `<meta charset="utf-8"><style>${css}</style><div id="root"></div><script src="/journey.js"></script>`,
         }),
       );
       await page.route("**/journey.js", (route) =>
@@ -238,9 +238,10 @@ it.each([320, 1440])(
       const foundation = page.getByRole("link", { name: /Studio foundation/ });
       await foundation.waitFor();
       expect(await foundation.innerText()).toContain("Selected");
-      expect(await page.getByRole("link").count()).toBe(2);
-      expect(await page.getByText("Upcoming", { exact: true }).count()).toBe(5);
-      await page.getByText(/Available with Study 02/).waitFor();
+      expect(await page.getByRole("link").count()).toBe(4);
+      expect(await page.getByText("Upcoming", { exact: true }).count()).toBe(4);
+      await page.getByRole("link", { name: /Game components Selected/ }).waitFor();
+      await page.getByRole("link", { name: "Playground" }).waitFor();
       await fits();
       if (touch) await foundation.tap();
       else {
@@ -388,6 +389,147 @@ it.each([320, 1440])(
         await preview.getByText("Wink Court", { exact: true }).waitFor();
         await fits();
       }
+      await variant.selectOption("wild-wink-line");
+      const playground = page.getByRole("link", { name: "Open in Playground" });
+      await open(playground);
+      const deck = page.getByRole("combobox", { name: /Deck/ });
+      expect(await deck.inputValue()).toBe("wild-wink-line");
+      await open(page.getByRole("link", { name: "Back to Studio" }));
+      await open(page.getByRole("link", { name: /Game components/ }));
+      const component = page.getByRole("combobox", {
+        name: "Component",
+        exact: true,
+      });
+      const cards = page.getByRole("combobox", { name: "Cards", exact: true });
+      const stock = preview.getByRole("figure", { name: /Stock pile/ }).first();
+      const bounds = await stock.boundingBox();
+      for (const n of [10, 3, 1, 20]) {
+        await cards.selectOption(String(n));
+        await stock.getByText(String(n), { exact: true }).waitFor();
+        expect(await stock.boundingBox()).toEqual(bounds);
+      }
+      await compare.selectOption("progress");
+      await fits();
+      await component.selectOption("build");
+      await preview.getByText("As 7").waitFor();
+      await preview.getByRole("figure", { name: /New Build pile/ }).waitFor();
+      await page.getByLabel("Top card").selectOption("king");
+      await page.getByLabel("Effective rank").selectOption("11");
+      await preview.getByText("As 11").waitFor();
+      await open(button("Play Q"));
+      await preview.getByText(/Pile cleared/).waitFor();
+      expect(await preview.getByRole("img").count()).toBe(0);
+      await component.selectOption("discard");
+      expect(await variant.inputValue()).toBe("direct");
+      expect(await preview.getByText("Show all").count()).toBe(0);
+      await variant.selectOption("cascade");
+      expect(await preview.getByRole("img").count()).toBe(touch ? 6 : 9);
+      const inspect = button("Show all");
+      expect(await inspect.count()).toBe(touch ? 1 : 0);
+      const view = page.getByRole("combobox", { name: "View" });
+      await view.selectOption("six");
+      const history = page.getByLabel("History");
+      await history.selectOption("6");
+      expect(await inspect.count()).toBe(0);
+      await history.selectOption("9");
+      const topCard = button("Four of hearts");
+      const pileHeight = async () =>
+        (await preview.getByRole("figure").boundingBox())!.height;
+      const collapsed = await pileHeight();
+      expect((await inspect.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+      expect((await inspect.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      if (touch) await inspect.tap();
+      else await inspect.press("Enter");
+      expect(await preview.getByRole("img").count()).toBe(9);
+      const waitForMotion = () =>
+        preview.evaluate(async (el) => {
+          await Promise.all(
+            el.getAnimations({ subtree: true }).map((a) => a.finished),
+          );
+        });
+      await waitForMotion();
+      expect(await pileHeight()).toBeGreaterThan(collapsed);
+      expect(await preview.getByRole("button").count()).toBe(2);
+      await open(button("Show less"));
+      await waitForMotion();
+      expect(await pileHeight()).toEqual(collapsed);
+      await variant.selectOption("direct");
+      const resting = await topCard.boundingBox();
+      const covered = preview.getByRole("img", { name: "Five of spades" });
+      const position = await covered.boundingBox();
+      await open(topCard);
+      const lifted = await topCard.boundingBox();
+      expect(lifted!.y).toBeLessThan(resting!.y);
+      expect(await covered.boundingBox()).toEqual(position);
+      const hit = await inspect.boundingBox();
+      expect(hit!.y + hit!.height).toBeLessThanOrEqual(lifted!.y);
+      expect(await topCard.getAttribute("aria-pressed")).toBe("true");
+      expect(await preview.getByRole("img").count()).toBe(6);
+      await open(inspect);
+      await waitForMotion();
+      expect(await preview.getByRole("img").count()).toBe(9);
+      expect(await topCard.getAttribute("aria-pressed")).toBe("true");
+      await view.selectOption("rival");
+      await history.selectOption("3");
+      expect(await inspect.count()).toBe(0);
+      await history.selectOption("6");
+      expect((await inspect.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await open(inspect);
+      expect(await preview.getByRole("img").count()).toBe(6);
+      await page.getByLabel("History").selectOption("0");
+      await preview.getByRole("img", { name: "Empty Discard pile" }).waitFor();
+      await component.selectOption("opponent");
+      await page
+        .getByRole("combobox", { name: "Discard piles", exact: true })
+        .selectOption("4");
+      await preview.getByText("Valentina").waitFor();
+      expect(await preview.getByText(/Hand/).count()).toBe(0);
+      const rivalPile = preview.getByRole("figure", { name: /Discard pile 1/ });
+      expect(await rivalPile.getByRole("img").count()).toBe(3);
+      await open(rivalPile.getByRole("button"));
+      expect(await rivalPile.getByRole("img").count()).toBe(6);
+      await open(rivalPile.getByRole("button"));
+      expect(await rivalPile.getByRole("img").count()).toBe(3);
+      expect(
+        await preview.getByRole("button", { name: /of clubs/ }).count(),
+      ).toBe(0);
+      await fits();
+      await component.selectOption("hand");
+      expect(await variant.inputValue()).toBe("arc");
+      await variant.selectOption("fan");
+      await page.getByLabel("Width").selectOption("tight");
+      const first = button("Ten of diamonds");
+      if (touch) await first.tap({ position: { x: 8, y: 12 } });
+      else await first.press("Space");
+      expect(await first.getAttribute("aria-pressed")).toBe("true");
+      await cards.selectOption("0");
+      await preview.getByText("Empty Hand").waitFor();
+      await open(playground);
+      const choice = (name: string) =>
+        page.getByRole("combobox", { name, exact: true });
+      expect(await choice("Hand").inputValue()).toBe("fan");
+      await choice("Stock").selectOption("counter");
+      await deck.selectOption("wild-wink-line");
+      await open(button("Clean view"));
+      await page.reload();
+      await preview.getByText("As 9").waitFor();
+      await fits();
+      await open(button("Show controls"));
+      expect(await choice("Stock").inputValue()).toBe("counter");
+      expect(await deck.inputValue()).toBe("wild-wink-line");
+      await open(button("Reset"));
+      expect(await choice("Stock").inputValue()).toBe("physical");
+      expect(await choice("Build").inputValue()).toBe("stamp");
+      expect(await choice("Discard").inputValue()).toBe("direct");
+      expect(await choice("Hand").inputValue()).toBe("arc");
+      expect(await choice("Opponent").inputValue()).toBe("row");
+      expect(await deck.inputValue()).toBe("wild-wink");
+      await page.goto(
+        "http://localhost:4173/studio/playground?variant=monster&stock=progress&hand=fan",
+      );
+      await page.getByText(/Unsupported choices/).waitFor();
+      expect(await deck.inputValue()).toBe("wild-wink");
+      expect(await choice("Hand").inputValue()).toBe("fan");
     } finally {
       await page.close();
     }

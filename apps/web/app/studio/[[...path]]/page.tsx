@@ -5,8 +5,10 @@ import { useParams } from "next/navigation";
 import { Suspense } from "react";
 import { Review } from "../Review";
 import { Deck } from "../Deck";
+import { Components, Playground } from "../Components";
 import { PackCard, cardPack } from "../Print";
 import "../studio.css";
+import "../pieces.css";
 
 type Study = {
   slug: string;
@@ -27,7 +29,17 @@ const studies: Study[] = [
       </div>
     ),
   },
-  { slug: "components", title: "Game components", status: "Upcoming" },
+  {
+    slug: "components",
+    title: "Game components",
+    status: "Selected",
+    preview: (
+      <div className="piece-preview" aria-hidden="true">
+        <PackCard card="back" size="opponent" />
+        <PackCard card={cardPack[32]!} size="opponent" />
+      </div>
+    ),
+  },
   { slug: "layout", title: "Board layout", status: "Upcoming" },
   { slug: "themes", title: "Themes and surfaces", status: "Upcoming" },
   { slug: "motion", title: "Interaction and motion", status: "Upcoming" },
@@ -59,9 +71,7 @@ function Archive() {
           );
         })}
       </ol>
-      <p>
-        <strong>Playground</strong> · Available with Study 02
-      </p>
+      <Link href="/studio/playground">Playground</Link>
     </div>
   );
 }
@@ -95,6 +105,10 @@ export default function Studio() {
       <title>Game room Studio · Montoncito</title>
       {!slug ? (
         <Archive />
+      ) : slug === "components" || slug === "playground" ? (
+        <Suspense>
+          {slug === "components" ? <Components /> : <Playground />}
+        </Suspense>
       ) : slug === "foundation" || slug === "deck" ? (
         <Suspense>{slug === "deck" ? <Deck /> : <Foundation />}</Suspense>
       ) : (

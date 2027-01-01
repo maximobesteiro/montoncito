@@ -70,6 +70,10 @@ export function Review<Key extends string = never>({
   variants,
   baseline,
   settings,
+  variantLabel = "Variant",
+  group,
+  playgroundLink,
+  explainFallback = false,
   children,
   canCompare = () => true,
 }: {
@@ -77,6 +81,10 @@ export function Review<Key extends string = never>({
   variants: Variant[];
   baseline: string;
   settings?: Record<Key, Setting>;
+  variantLabel?: string;
+  group?: Setting & { value: string; name: string };
+  playgroundLink?: (id: string) => string | undefined;
+  explainFallback?: boolean;
   children: (variant: Variant, values: Record<Key, string>) => ReactNode;
   canCompare?: (left: Variant, right: Variant) => boolean;
 }) {
@@ -96,7 +104,12 @@ export function Review<Key extends string = never>({
     (v) => v !== active && canCompare(active, v),
   );
   const comparison = alternatives.find((v) => v.id === query.get("compare"));
-  const clean = query.get("clean") === "1";
+  const fallback =
+    explainFallback &&
+    ((query.has("variant") && query.get("variant") !== active.id) ||
+      keys.some((key) => query.has(key) && query.get(key) !== values[key]));
+  const clean = !fallback && query.get("clean") === "1";
+  const href = playgroundLink?.(active.id);
   const toggle = useRef<HTMLButtonElement>(null);
   const wasClean = useRef(clean);
   useEffect(() => {
@@ -111,6 +124,7 @@ export function Review<Key extends string = never>({
     sample = values,
   ) {
     const params = new URLSearchParams({ variant });
+    if (group) params.set(group.name, group.value);
     if (compare) params.set("compare", compare);
     for (const key of keys) {
       if (sample[key] !== settings![key].options[0]!.id)
@@ -162,8 +176,30 @@ export function Review<Key extends string = never>({
         <aside aria-label="Studio controls">
           <Link href="/studio">Back to Studio</Link>
           <h1>{title}</h1>
+          {group && (
+            <label>
+              {group.label}
+              <select
+                name={group.name}
+                value={group.value}
+                onChange={(e) =>
+                  history.pushState(
+                    null,
+                    "",
+                    `?${group.name}=${e.target.value}`,
+                  )
+                }
+              >
+                {group.options.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
-            Variant (← →)
+            {variantLabel} (← →)
             <select value={active.id} onChange={(e) => select(e.target.value)}>
               {variants.map((v) => (
                 <option key={v.id} value={v.id}>
@@ -209,11 +245,24 @@ export function Review<Key extends string = never>({
               </select>
             </label>
           ))}
+          {href && <Link href={href}>Open in Playground</Link>}
+          {fallback && (
+            <p role="status">
+              Unsupported choices were reset to defaults. Only full Card packs
+              and listed pieces work together.
+            </p>
+          )}
           <button ref={toggle} onClick={toggleControls}>
             Clean view
           </button>
           <button
-            onClick={() => history.pushState(null, "", `?variant=${baseline}`)}
+            onClick={() =>
+              history.pushState(
+                null,
+                "",
+                `?variant=${baseline}${group ? `&${group.name}=${group.value}` : ""}`,
+              )
+            }
           >
             Reset
           </button>
