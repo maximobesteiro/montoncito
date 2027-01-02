@@ -1,0 +1,405 @@
+/* Keep the archived boards and the printed cards independent of the table. */
+.board-frame[data-composition] {
+  color-scheme: light;
+  --brand: #ffadca;
+  --ticket: #fff3cc;
+  --print: #22131b;
+  --accent: #ff4727;
+  --night: #261423;
+  --panel: #48243b;
+  --deep: #83405e;
+  --stock-paper: color-mix(in srgb, var(--ticket) 45%, white);
+  --wash: color-mix(in srgb, var(--brand) 35%, var(--stock-paper));
+  --text: light-dark(var(--print), var(--ticket));
+  --environment: light-dark(var(--brand), var(--panel));
+  --shared: light-dark(var(--ticket), var(--deep));
+  --player: light-dark(var(--wash), var(--night));
+  --utility: light-dark(var(--stock-paper), var(--night));
+  --bar: light-dark(var(--brand), var(--panel));
+  --shared-text: var(--text);
+  --turn: light-dark(#222, #fafafa);
+  --selection: var(--accent);
+  --legal: var(--shared-text);
+  --active: var(--accent);
+  --pending: var(--brand);
+  --error: color-mix(in srgb, var(--accent) 45%, var(--print));
+  --focus: var(--text);
+  --pattern-ink: color-mix(in srgb, var(--text) 22%, transparent);
+  --radius: 1.5px;
+  --stroke: 2px;
+  --grain-size: 160px;
+  --fade: linear-gradient(transparent, transparent);
+  --base: light-dark(var(--stock-paper), var(--night));
+  --pigment: light-dark(var(--brand), var(--deep));
+  --pattern: none;
+  background: var(--environment);
+  color: var(--text);
+}
+.board-frame[data-theme-family="blue-raspberry"] {
+  --brand: #88ccff;
+  --ticket: #fff1a7;
+  --print: #101f60;
+  --accent: #ff5947;
+  --night: #0c1538;
+  --panel: #192f67;
+  --deep: #2a5188;
+}
+.board-frame[data-theme-family="mint-pop"] {
+  --brand: #82eac6;
+  --ticket: #ffffda;
+  --print: #122e36;
+  --accent: #ff6b46;
+  --night: #0b2228;
+  --panel: #133a40;
+  --deep: #245c53;
+}
+.board-frame[data-composition][data-mode="dark"] {
+  color-scheme: dark;
+}
+.board-frame[data-composition][data-mode="system"] {
+  color-scheme: light dark;
+}
+.board-frame[data-composition="paper"] {
+  --environment: light-dark(var(--ticket), var(--night));
+  --shared: light-dark(var(--brand), var(--deep));
+  --player: light-dark(var(--stock-paper), var(--panel));
+  --bar: light-dark(var(--ticket), var(--night));
+}
+.board-frame[data-composition="soft"] {
+  --environment: light-dark(var(--wash), var(--panel));
+  --shared: light-dark(
+    color-mix(in srgb, var(--brand) 84%, var(--print)),
+    var(--deep)
+  );
+  --player: light-dark(var(--stock-paper), var(--night));
+  --bar: var(--environment);
+}
+.board-frame[data-composition="ink"] {
+  --pattern-ink: color-mix(in srgb, var(--ticket) 22%, transparent);
+  --environment: light-dark(var(--print), var(--night));
+  --shared: light-dark(var(--deep), var(--brand));
+  --shared-text: light-dark(var(--ticket), var(--print));
+  --player: light-dark(var(--ticket), var(--panel));
+  --bar: var(--brand);
+}
+.board-frame[data-composition="minimal"] {
+  --environment: light-dark(var(--stock-paper), var(--night));
+  --shared: light-dark(
+    color-mix(in srgb, var(--print) 19%, var(--ticket)),
+    var(--panel)
+  );
+  --player: var(--environment);
+  --bar: var(--environment);
+}
+.board-frame[data-composition][data-vision="gray"],
+.board-frame[data-composition][data-vision="gray"] dialog {
+  filter: grayscale(1);
+}
+.studio-preview:has(.board-stage + .board-stage) .board-stage {
+  min-width: 320px;
+  flex-basis: max-content;
+}
+.board-frame[data-density="light"] {
+  --radius: 1px;
+  --stroke: 1px;
+  --grain-size: 112px;
+}
+.board-frame[data-density="heavy"] {
+  --radius: 2.25px;
+  --stroke: 4px;
+  --grain-size: 240px;
+}
+.board-frame[data-composition][data-placement]:not([data-treatment="overlay"]) {
+  --pattern-ink: var(--pigment);
+  --surface: var(--base);
+  &[data-treatment="duotone"] {
+    --surface: color-mix(in srgb, var(--pigment) 30%, var(--base));
+  }
+  &[data-treatment="fade"] {
+    --fade: linear-gradient(
+      90deg,
+      transparent,
+      var(--base) 42% 58%,
+      transparent
+    );
+  }
+  &[data-placement="environment"] {
+    --environment: var(--surface);
+  }
+  &[data-placement="players"] {
+    --player: var(--surface);
+  }
+  &:is(
+    [data-placement="builds"],
+    [data-placement="mixed"],
+    [data-placement="original"]
+  ) {
+    --shared: var(--surface);
+    --shared-text: var(--text);
+  }
+}
+.board-frame[data-texture="dots"] {
+  --pattern:
+    radial-gradient(
+        circle,
+        var(--pattern-ink) calc(var(--radius) - 0.15px),
+        transparent calc(var(--radius) + 0.15px)
+      )
+      0 0 / 8px 8px,
+    radial-gradient(
+        circle,
+        var(--pattern-ink) calc(var(--radius) - 0.15px),
+        transparent calc(var(--radius) + 0.15px)
+      )
+      4px 4px / 8px 8px;
+}
+.board-frame[data-texture="hatch"] {
+  --pattern: repeating-linear-gradient(
+    -45deg,
+    var(--pattern-ink) 0 var(--stroke),
+    transparent var(--stroke) 8px
+  );
+}
+.board-frame[data-composition] {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath fill='white' opacity='.46' filter='url(%23grain)' d='M0 0h160v160H0z'/%3E%3C/svg%3E")
+    0 0 / var(--grain-size);
+}
+.board-frame[data-texture="grain"] {
+  --pattern: var(--grain);
+}
+.board-frame[data-composition] {
+  & .board-header [role="status"] {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    font-weight: 700;
+    flex: none;
+  }
+  &[data-sample="error"] .board-header span {
+    background: var(--error);
+    color: white;
+    padding-inline: 5px;
+  }
+  &[data-sample="pending"] .board-header span {
+    color: var(--print);
+    background: var(--pending);
+    border: 2px dashed;
+    padding-inline: 5px;
+  }
+  &[data-sample] .piece-source {
+    cursor: default;
+  }
+  &[data-sample]:is([data-sample="targets"], [data-sample="active"])
+    .board-builds
+    :is(.piece-stack, .piece-slot) {
+    outline: 2px solid var(--legal);
+    outline-offset: 1px;
+    border-radius: 6px;
+  }
+  &[data-sample="active"] .board-builds .piece-slot {
+    --slot-paper: var(--active);
+    background: var(--active);
+    color: var(--print);
+    box-shadow: inset 0 0 0 2px var(--ticket);
+  }
+  &[data-sample="pending"] {
+    --selection: var(--pending);
+    & .board-builds .piece-slot {
+      outline: 2px dotted var(--shared-text);
+      outline-offset: 2px;
+    }
+  }
+  &:is([data-placement="environment"], [data-placement="original"])
+    .board-scroll {
+    background: var(--fade), var(--pattern);
+  }
+  &[data-placement="mixed"] .board-scroll {
+    background: var(--grain);
+  }
+  &[data-placement="mixed"] .board-messages {
+    border-top: 1px dashed currentColor;
+    box-shadow: inset 5px 0 var(--brand);
+  }
+  &[data-placement="accents"]
+    :is(.board-header, .board-chat button, .board-dock, .board-builds header) {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      bottom: -7px;
+      inset-inline: 0;
+      height: 6px;
+      background: var(--fade), var(--pattern), var(--surface, var(--bar));
+      border-bottom: 1px solid;
+      pointer-events: none;
+    }
+  }
+  &[data-placement="accents"] .board-dock::after {
+    top: -7px;
+  }
+  &[data-placement="players"] :is(.board-own, .piece-seat) {
+    background: var(--fade), var(--pattern), var(--player);
+    &
+      :is(
+        h2,
+        .piece-count,
+        .piece-name strong,
+        .piece-public strong,
+        .piece-inspect
+      ) {
+      background-color: var(--player);
+    }
+  }
+  & .board-scores {
+    background: var(--environment);
+  }
+  & .board-chat {
+    box-shadow: 4px 4px var(--print);
+  }
+  & :is(.board-header, .board-chat button, .board-dock, dialog button) {
+    background: var(--bar);
+    color: var(--text);
+  }
+  &[data-composition="ink"]
+    :is(.board-header, .board-chat button, .board-dock, dialog button) {
+    color: var(--print);
+  }
+  &[data-composition="ink"] .board-scores {
+    color: var(--ticket);
+  }
+  & :is(.board-chat, dialog) {
+    background: var(--utility);
+    color: var(--text);
+  }
+  & .board-builds {
+    position: relative;
+    isolation: isolate;
+    background: var(--shared);
+    color: var(--shared-text);
+  }
+  &:is(
+      [data-placement="original"],
+      [data-placement="builds"],
+      [data-placement="mixed"]
+    )
+    .board-builds::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--fade), var(--pattern);
+  }
+  &:is([data-placement="builds"], [data-placement="mixed"]) .board-builds {
+    & h2,
+    & .piece-pile:last-child figcaption {
+      background-color: var(--shared);
+    }
+    & .piece-slot {
+      background-color: var(--slot-paper, var(--shared));
+    }
+    & h2 {
+      box-shadow: 0 0 0 3px var(--shared);
+    }
+  }
+  &[data-placement="original"] .board-builds::before {
+    mask-image:
+      radial-gradient(ellipse 42% 100% at bottom left, black 5%, transparent),
+      radial-gradient(ellipse 42% 100% at bottom right, black 5%, transparent);
+  }
+  & :is(.board-own, .piece-seat) {
+    background: var(--player);
+  }
+  /* Keep every mark inside the existing gutters, including at 320px. */
+  &[data-player-surface="hairline"] [data-turn="false"] {
+    outline: 1px solid color-mix(in srgb, var(--text) 45%, transparent);
+    outline-offset: -1px;
+  }
+  &:is([data-player-surface="tint"], [data-player-surface="combined"])
+    .board-scroll {
+    background-color: color-mix(in srgb, var(--environment), var(--text) 8%);
+  }
+  &:is([data-player-surface="corners"], [data-player-surface="combined"])
+    [data-turn="false"] {
+    position: relative;
+    &::before {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      inset: 0;
+      border: 2px solid color-mix(in srgb, var(--text) 68%, transparent);
+      mask:
+        linear-gradient(black, black) left top / 16px 16px no-repeat,
+        linear-gradient(black, black) right top / 16px 16px no-repeat,
+        linear-gradient(black, black) left bottom / 16px 16px no-repeat,
+        linear-gradient(black, black) right bottom / 16px 16px no-repeat;
+    }
+  }
+  &[data-player-surface="cut"] [data-turn] {
+    box-shadow:
+      inset 0 0 0 1px var(--text),
+      3px 3px var(--text);
+    @container (max-width: 367px) {
+      box-shadow:
+        inset 0 0 0 1px var(--text),
+        0 3px var(--text);
+    }
+  }
+  &[data-player-surface="edge"] [data-turn="false"] {
+    position: relative;
+    &::before {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      inset: 0 0 auto;
+      height: 6px;
+      background: var(--pattern), var(--shared);
+    }
+  }
+  & [data-turn="true"] {
+    outline-color: var(--turn);
+  }
+  & :is(.board-builds header strong, .piece-name b) {
+    background: var(--print);
+    color: var(--ticket);
+    outline: 1px solid var(--ticket);
+    box-shadow: 3px 3px var(--accent);
+  }
+  & .piece-slot {
+    border-color: currentColor;
+  }
+  & :is(.piece-layer, .piece-index span) {
+    color: var(--ink);
+  }
+  &
+    :is(
+      .piece-count[data-treatment="counter"],
+      .piece-inspect:hover,
+      .piece-rank[data-rank-style="stamp"] strong
+    ) {
+    background: var(--brand);
+    color: var(--print);
+  }
+  &
+    .piece-rank:is([data-rank-style="caption"], [data-rank-style="number"])
+    strong {
+    color: inherit;
+  }
+  & .piece-source[aria-pressed="true"] {
+    --pink: var(--selection);
+    --ink: var(--turn);
+    z-index: 1;
+  }
+  & :focus-visible {
+    outline: 3px dashed var(--focus);
+  }
+  & .piece-source:focus-visible {
+    outline-offset: 6px;
+    z-index: 2;
+  }
+  & :is(.board-header, .board-chat, dialog, .board-dock) :focus-visible,
+  & .board-dock:focus-visible {
+    outline-color: currentColor;
+    outline-offset: -4px;
+  }
+}

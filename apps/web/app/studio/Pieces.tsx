@@ -289,11 +289,12 @@ const hand = [
 ].map(card);
 
 export function Hand({
+  sample,
   variant,
   design,
   count,
   tight,
-}: Piece & { count: number; tight?: boolean }) {
+}: Piece & { count: number; tight?: boolean; sample?: string }) {
   const [selected, select] = useState<string>();
   const angle = variant === "straight" ? 0 : variant === "fan" ? 3 : 8;
   return (
@@ -310,11 +311,16 @@ export function Hand({
           <button
             key={face.id}
             className="piece-source"
-            aria-pressed={selected === face.id}
+            aria-pressed={
+              sample ? i === 2 && sample !== "error" : selected === face.id
+            }
+            aria-disabled={sample ? true : undefined}
             style={{
               transform: `translateY(${(step * step * angle) / 2}px) rotate(${step * angle}deg)`,
             }}
-            onClick={() => select(selected === face.id ? undefined : face.id)}
+            onClick={() =>
+              !sample && select(selected === face.id ? undefined : face.id)
+            }
           >
             <PackCard card={face} design={design} />
           </button>

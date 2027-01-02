@@ -11,6 +11,8 @@ import "../studio.css";
 import "../pieces.css";
 import { Layout } from "../Board";
 import "../board.css";
+import { Themes } from "../Themes";
+import "../themes.css";
 
 type Study = {
   slug: string;
@@ -57,7 +59,41 @@ const studies: Study[] = [
       </svg>
     ),
   },
-  { slug: "themes", title: "Themes and surfaces", status: "Upcoming" },
+  {
+    slug: "themes",
+    title: "Themes and surfaces",
+    status: "Selected",
+    preview: (
+      <svg aria-hidden="true" width="56" height="44" viewBox="0 0 56 44">
+        <pattern
+          id="studio-dots"
+          width="5"
+          height="5"
+          patternUnits="userSpaceOnUse"
+        >
+          <rect width="5" height="5" fill="#ffe1df" />
+          <circle cx="2" cy="2" r="1" fill="#ffadca" />
+        </pattern>
+        <rect
+          x="1"
+          y="2"
+          width="54"
+          height="17"
+          fill="url(#studio-dots)"
+          stroke="currentColor"
+        />
+        <rect
+          x="1"
+          y="23"
+          width="54"
+          height="19"
+          fill="#fff9e6"
+          stroke="currentColor"
+        />
+      </svg>
+    ),
+  },
+  { slug: "shape", title: "Shape and character", status: "Upcoming" },
   { slug: "motion", title: "Interaction and motion", status: "Upcoming" },
   { slug: "game", title: "Game room", status: "Upcoming" },
 ];
@@ -121,10 +157,8 @@ export default function Studio() {
       <title>Game room Studio · Montoncito</title>
       {!slug ? (
         <Archive />
-      ) : slug === "layout" ? (
-        <Suspense>
-          <Layout />
-        </Suspense>
+      ) : slug === "layout" || slug === "themes" ? (
+        <Suspense>{slug === "themes" ? <Themes /> : <Layout />}</Suspense>
       ) : slug === "components" || slug === "playground" ? (
         <Suspense>
           {slug === "components" ? <Components /> : <Playground />}

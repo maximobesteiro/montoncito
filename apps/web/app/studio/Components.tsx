@@ -1,5 +1,11 @@
 import { useSearchParams } from "next/navigation";
 import { Review } from "./Review";
+import {
+  decks,
+  playgroundAppearance,
+  selectedAppearance,
+  selectedComposition,
+} from "./Themes";
 import { Board, layouts, boardSettings, selectedBuild } from "./Board";
 import { packDesigns, selectedDeck } from "./Print";
 import { Build, Discard, Hand, NewBuild, Opponent, Stock } from "./Pieces";
@@ -201,11 +207,9 @@ export function Playground() {
     <Review
       title="Playground"
       variantLabel="Deck"
-      variants={packDesigns.map((id) => ({
-        id,
-        label: id === selectedDeck ? "Wink Court" : "Wink Court · Outline",
-      }))}
+      variants={decks}
       baseline={selectedDeck}
+      initial={{ composition: selectedComposition, ...selectedAppearance }}
       settings={{
         ...pieces,
         layout: {
@@ -213,6 +217,7 @@ export function Playground() {
           options: [...layouts, { id: "pieces", label: "Pieces only" }],
         },
         ...boardSettings,
+        ...playgroundAppearance,
       }}
       canCompare={() => false}
       explainFallback

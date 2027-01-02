@@ -238,8 +238,10 @@ it.each([320, 1440])(
       const foundation = page.getByRole("link", { name: /Studio foundation/ });
       await foundation.waitFor();
       expect(await foundation.innerText()).toContain("Selected");
-      expect(await page.getByRole("link").count()).toBe(5);
+      expect(await page.getByRole("link").count()).toBe(6);
       expect(await page.getByText("Upcoming", { exact: true }).count()).toBe(3);
+      await page.getByRole("link", { name: /Themes and surfaces Selected/ }).waitFor();
+      await page.getByText("Shape and character", { exact: true }).waitFor();
       await page.getByRole("link", { name: /Board layout Selected/ }).waitFor();
       await page
         .getByRole("link", { name: /Game components Selected/ })
@@ -551,6 +553,193 @@ it.each([320, 1440])(
   20_000,
 );
 
+it("keeps Studio surfaces legible across themes and follows System locally", async () => {
+  const page = await browser.newPage({ hasTouch: true, colorScheme: "light" });
+  page.setDefaultTimeout(3000);
+  try {
+    await page.route("http://localhost:4173/**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<meta charset="utf-8"><style>${css}</style><div id="root"></div><script src="/journey.js"></script>`,
+      }),
+    );
+    await page.route("**/journey.js", (route) =>
+      route.fulfill({ contentType: "text/javascript", body: script }),
+    );
+    await page.goto(
+      "http://localhost:4173/studio/themes?viewport=phone&scenario=dense&texture=dots",
+    );
+    const surface = (name: string) => page.getByRole("region", { name });
+    const shared = surface("Shared Build piles");
+    const own = surface("Your cards");
+    const choose = (name: string, value: string) =>
+      page.getByRole("combobox", { name, exact: true }).selectOption(value);
+    const measure = (area: Locator) =>
+      area.evaluate((el) => {
+        const style = getComputedStyle(el);
+        const ctx = document.createElement("canvas").getContext("2d")!;
+        function luminance(rgb: string) {
+          ctx.fillStyle = rgb;
+          ctx.fillRect(0, 0, 1, 1);
+          return [...ctx.getImageData(0, 0, 1, 1).data]
+            .slice(0, 3)
+            .reduce((total, c, i) => {
+              const v = c / 255;
+              return (
+                total +
+                [0.2126, 0.7152, 0.0722][i]! *
+                  (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+              );
+            }, 0);
+        }
+        const background = luminance(style.backgroundColor);
+        const contrast = (color: string) => {
+          const ink = luminance(color);
+          return (
+            (Math.max(ink, background) + 0.05) /
+            (Math.min(ink, background) + 0.05)
+          );
+        };
+        return {
+          background,
+          text: contrast(style.color),
+          outline: contrast(style.outlineColor),
+        };
+      });
+    await shared.waitFor();
+    const original = await shared.boundingBox();
+    for (const theme of ["bubblegum", "blue-raspberry", "mint-pop"]) {
+      await choose("Theme", theme);
+      for (const mode of ["light", "dark"]) {
+        await choose("Mode", mode);
+        for (const composition of [
+          "candy",
+          "paper",
+          "soft",
+          "ink",
+          "minimal",
+        ]) {
+          await page
+            .getByRole("combobox", { name: /Composition/ })
+            .selectOption(composition);
+          const table = await measure(shared);
+          const player = await measure(own);
+          expect(table.text).toBeGreaterThanOrEqual(4.5);
+          expect(player.text).toBeGreaterThanOrEqual(4.5);
+          expect(player.outline).toBeGreaterThanOrEqual(3);
+          expect(table.background).not.toBe(player.background);
+          expect(await shared.boundingBox()).toEqual(original);
+        }
+      }
+    }
+    await choose("Mode", "system");
+    const light = await measure(own);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect
+      .poll(async () => (await measure(own)).background)
+      .toBeLessThan(light.background);
+    await choose("Texture", "hatch");
+    await choose("Placement", "mixed");
+    await choose("Treatment", "printed");
+    await choose("Density", "heavy");
+    await choose("View", "gray");
+    await choose("Deck", "wild-wink-line");
+    await choose("State sample", "active");
+    await page.getByText("Joker → New Build").waitFor();
+    await choose("Compare treatment", "flat");
+    const activeSlots = page
+      .getByRole("figure", { name: /New Build pile/ })
+      .getByText("+");
+    await activeSlots.nth(1).waitFor();
+    const colors = await activeSlots.evaluateAll((slots) =>
+      slots.map((slot) => getComputedStyle(slot).backgroundColor),
+    );
+    expect(colors[0]).toBe(colors[1]);
+    const printed = await shared.first().boundingBox();
+    expect(printed?.width).toBe(original?.width);
+    expect(printed?.height).toBe(original?.height);
+    await choose("Compare treatment", "none");
+    const joker = own.getByRole("button", { pressed: true });
+    await joker.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    expect(await joker.evaluate((el) => el.matches(":focus-visible"))).toBe(
+      true,
+    );
+    await page.getByRole("link", { name: "Open in Playground" }).tap();
+    await page.getByRole("heading", { name: "Playground" }).waitFor();
+    await page.reload();
+    await page.getByText("Joker → New Build").waitFor();
+    expect(
+      await page.getByRole("combobox", { name: /Deck/ }).inputValue(),
+    ).toBe("wild-wink-line");
+    expect(await page.getByLabel("Texture").inputValue()).toBe("hatch");
+    expect(await page.getByLabel("Placement").inputValue()).toBe("mixed");
+    expect(await page.getByLabel("Treatment").inputValue()).toBe("printed");
+    expect(await page.getByLabel("Density").inputValue()).toBe("heavy");
+    await page.goto(
+      "http://localhost:4173/studio/themes?variant=minimal&texture=dots&placement=builds&treatment=duotone&density=light&scenario=full&players=three&viewport=phone&clean=1",
+    );
+    const rival = page.getByRole("region", { name: "Opponent" }).first();
+    const turn = page.getByRole("button", { name: /Next turn/ });
+    await turn.tap();
+    await page.getByText("Valentina’s turn").waitFor();
+    const bounds = await rival.boundingBox();
+    const hasTurnFrame = (area: Locator) =>
+      area.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return style.outlineStyle === "solid" && style.outlineWidth === "3px";
+      });
+    for (const surface of [
+      "hairline",
+      "tint",
+      "corners",
+      "cut",
+      "edge",
+      "combined",
+    ]) {
+      await page.keyboard.press("Shift+ArrowRight");
+      await page.waitForURL(
+        (url) => url.searchParams.get("surface") === surface,
+      );
+      expect(await rival.boundingBox()).toEqual(bounds);
+      expect(await hasTurnFrame(rival)).toBe(true);
+      expect(await hasTurnFrame(own)).toBe(false);
+    }
+    await turn.tap();
+    await page.getByText("Nico’s turn").waitFor();
+    expect(await hasTurnFrame(rival)).toBe(false);
+    await page.keyboard.press("Escape");
+    expect(await page.getByLabel("Player surface").inputValue()).toBe(
+      "combined",
+    );
+    for (const route of ["themes", "playground"]) {
+      await page.goto(`http://localhost:4173/studio/${route}`);
+      const surfaceChoice = page.getByLabel("Player surface");
+      expect(await surfaceChoice.inputValue()).toBe("hairline");
+      await surfaceChoice.selectOption("plain");
+      await page.getByRole("button", { name: "Reset" }).click();
+      expect(await surfaceChoice.inputValue()).toBe("hairline");
+      expect(
+        await page.getByLabel(/Composition|Board surfaces/).inputValue(),
+      ).toBe("minimal");
+      for (const [name, value] of Object.entries({
+        Theme: "bubblegum",
+        Texture: "dots",
+        Placement: "builds",
+        Treatment: "duotone",
+        Density: "light",
+      })) {
+        expect(
+          await page.getByRole("combobox", { name, exact: true }).inputValue(),
+        ).toBe(value);
+      }
+    }
+  } finally {
+    await page.close();
+  }
+}, 30_000);
+
 it("compares Studio board layouts with the same cards and a single reachable board", async () => {
   const page = await browser.newPage({
     hasTouch: true,
@@ -613,10 +802,14 @@ it("compares Studio board layouts with the same cards and a single reachable boa
         const hand = own.getByRole("group", { name: "Your Hand" });
         const before = await bounds(hand);
         if (variant === "compact" && width === 320) {
-          const builds = board.getByRole("region", { name: "Shared Build piles" });
-          const rows = await builds.getByRole("figure").evaluateAll((piles) =>
-            piles.map((pile) => pile.getBoundingClientRect().top),
-          );
+          const builds = board.getByRole("region", {
+            name: "Shared Build piles",
+          });
+          const rows = await builds
+            .getByRole("figure")
+            .evaluateAll((piles) =>
+              piles.map((pile) => pile.getBoundingClientRect().top),
+            );
           expect(rows).toHaveLength(5);
           expect(new Set(rows).size).toBe(1);
           expect(before.bottom).toBeLessThanOrEqual(toggle.y);
@@ -650,14 +843,22 @@ it("compares Studio board layouts with the same cards and a single reachable boa
       await page.goto(
         `http://localhost:4173/studio/playground?build=${build}&layout=compact&viewport=phone&scenario=dense`,
       );
-      const piles = board.getByRole("figure", { name: "Build pile", exact: true });
+      const piles = board.getByRole("figure", {
+        name: "Build pile",
+        exact: true,
+      });
       // Check the exposed edge beside the label, below the face of the card.
       const showsStack = (pile: Locator) =>
         pile.evaluate((figure) => {
           const face = figure.querySelector("svg")!.getBoundingClientRect();
-          const edge = document.elementFromPoint(face.left + 1, face.bottom + 5);
+          const edge = document.elementFromPoint(
+            face.left + 1,
+            face.bottom + 5,
+          );
           return (
-            edge !== figure && figure.contains(edge) && !edge?.closest("figcaption")
+            edge !== figure &&
+            figure.contains(edge) &&
+            !edge?.closest("figcaption")
           );
         });
       expect(await showsStack(piles.nth(7))).toBe(false); // Ace

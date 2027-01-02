@@ -1,7 +1,7 @@
 # Game room Studio
 
 Run `pnpm --filter web dev` on `prototype/game-room-identity` and open
-[/studio](http://localhost:3000/studio). The six studies follow Foundation.
+[/studio](http://localhost:3000/studio). The seven studies follow Foundation.
 Playground starts in Study 02. Keep all examples local to this branch.
 
 ## Review a comparison
@@ -109,15 +109,70 @@ Four Builds plus New Build fit on one row at the approved card size. Compare
 B for the original phone spacing. Dense Builds still wrap. Scenarios exercise
 geometry and can repeat cards; they do not simulate legal Action sequences.
 
-## Themes and surfaces (#139)
+## Selected Themes and surfaces (#139)
 
-Discuss color directions before moving Themes to Exploring. Reuse `Board`,
-`selectedLayout` and `boardSettings` from `Board.tsx` with the approved
-[Playground defaults](http://localhost:3000/studio/playground?layout=compact&build=pointer&clean=1).
-Keep the same seven scenarios, card sizes and Turn geometry. Preserve Pointer,
-both full packs and the existing archive links. Test contrast in Light, Dark
-and grayscale, including the dense phone case. Check inspection discovery,
-Hand reach and Chat safe areas on physical phones.
+**Bubblegum in [Light](http://localhost:3000/studio/themes?clean=1) and
+[Dark](http://localhost:3000/studio/themes?variant=minimal&theme=bubblegum&mode=dark&texture=dots&placement=builds&treatment=duotone&density=light&surface=hairline&clean=1).**
+Minimal keeps the player areas quiet. Light-density Duotone Halftone gives
+Shared Builds a distinct printed surface. Hairline groups inactive players
+without competing with the 3px Turn frame. Use `selectedComposition` and
+`selectedAppearance` from `Themes.tsx`. New visits and Reset in Themes
+and Playground use this combination. Explicit older links keep their original
+settings. Blue Raspberry and Mint Pop remain available for comparison.
+
+Compare [Candy and Paper](http://localhost:3000/studio/themes?variant=candy&compare=paper&texture=dots&viewport=phone)
+or cycle compositions with Left/Right on [one full board](http://localhost:3000/studio/themes?variant=paper&texture=dots&clean=1).
+
+For the [Minimal + Hairline reference](http://localhost:3000/studio/themes?variant=minimal&texture=dots&placement=builds&treatment=duotone&density=light&surface=hairline&scenario=full&players=three&clean=1),
+use Shift+Left/Right to cycle Player surface while keeping the Turn and
+composition fixed. Compare Original, Hairline, Paper tint, Printed corners,
+Cut paper, Printed edge and Tinted corners. Next turn moves the solid 3px
+perimeter. Check the local area while a rival owns the Turn. At phone widths
+below 368px Cut paper casts its shadow downward to fit the narrow gutters.
+
+Keep Theme and Mode fixed first. Candy uses Home's colored surround, Paper
+uses the Lobby ticket, Soft Print mutes the surround, Ink Table reverses
+the shared area, and Minimal limits the brand color to smaller details.
+Compare Flat, Halftone, Diagonal hatch and Paper grain on the same board.
+Original · Edges keeps the first surround and fading Build treatment.
+
+Compare [Printed against Solid](http://localhost:3000/studio/themes?variant=paper&texture=dots&placement=builds&treatment=printed&against=flat&viewport=phone).
+The left board uses the selected treatment. The right board is the reference.
+Set Compare treatment to None before comparing compositions. Printed puts
+the family ink on neutral paper, Duotone tints the paper, and Faded print
+clears the center. Overlay keeps the composition's underlying fill.
+Density changes dot radius or stripe width at fixed spacing. Grain varies
+in scale and has no separate ink treatment. Placement isolates the surround,
+Shared Builds, players or header strips. [Mixed materials](http://localhost:3000/studio/themes?variant=paper&texture=dots&placement=mixed&treatment=printed&clean=1)
+uses a grain surround, patterned Builds, plain player areas and ticket Chat.
+Check the [active target](http://localhost:3000/studio/themes?variant=paper&theme=blue-raspberry&mode=dark&texture=dots&placement=builds&treatment=duotone&against=flat&viewport=phone&sample=active)
+on both boards. The pattern leaves solid backing behind the title, New Build
+slot and starter legend. Test dense scenarios and physical screens for moiré.
+
+Then check the finalists across potential site-wide themes. Bubblegum and
+Blue Raspberry are pre-approved families. Mint Pop is exploratory. The
+original After Hours and Card Factory hypotheses are deferred in favor of
+testing how the same compositions translate between Home palettes.
+Bubblegum uses the existing Home and Lobby dark anchors. The other dark
+palettes are proposals. System follows the browser locally.
+
+Shared Builds, player areas, utilities and the surround have separate color
+roles. The Turn perimeter follows the player; the printed cards, layers and
+Pointer keep their colors. Use [static samples](http://localhost:3000/studio/themes?variant=ink&theme=blue-raspberry&mode=dark&sample=active&texture=hatch)
+to check Joker targeting, pending and error contrast. Samples hold the local
+Turn and replace Next turn with status text. Study 06 owns gestures,
+sequencing and motion. No Actions are submitted. Playground exports apply
+to board layouts with a Study 04 composition; Study 03 and Pieces only
+retain their original presentation.
+
+## Study 05 · Shape and character (#141)
+
+Start a separate session from the pinned #139 board. Discuss
+Soft Brutalism, Cut & Paste, Ticket Factory, Playful Geometry and Loose Table.
+Compare complete still boards at `/studio/shape` before mixing individual
+choices. Explore silhouette, type, labels and visual rhythm while preserving
+Compact, the approved materials, hit areas and card positions. Hand off the
+selected board to Study 06 (#138) before Study 07 integration (#140).
 
 Foundation has no Playground exports. Chromium touch emulation leaves physical
 comfort for device review.

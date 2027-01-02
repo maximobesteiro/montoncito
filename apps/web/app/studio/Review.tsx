@@ -5,7 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 type Variant = { id: string; label: string };
-type Setting = { label: string; options: readonly Variant[] };
+type Setting = {
+  label: string;
+  options: readonly Variant[];
+  disabled?: (values: Record<string, string>) => boolean;
+};
 
 function CopyLink() {
   const [result, setResult] = useState<"idle" | "copied" | "manual">("idle");
@@ -69,8 +73,10 @@ export function Review<Key extends string = never>({
   title,
   variants,
   baseline,
+  initial,
   settings,
   variantLabel = "Variant",
+  shiftCycle,
   group,
   playgroundLink,
   explainFallback = false,
@@ -80,8 +86,10 @@ export function Review<Key extends string = never>({
   title: string;
   variants: Variant[];
   baseline: string;
+  initial?: Record<string, string>;
   settings?: Record<Key, Setting>;
   variantLabel?: string;
+  shiftCycle?: NoInfer<Key>;
   group?: Setting & { value: string; name: string };
   playgroundLink?: (
     id: string,
@@ -92,12 +100,16 @@ export function Review<Key extends string = never>({
   canCompare?: (left: Variant, right: Variant) => boolean;
 }) {
   const query = useSearchParams();
+  // Explicit study links retain the option defaults from their original review.
+  const opening = !Array.from(query.keys()).some((key) => key !== "clean");
   const keys = Object.keys(settings ?? {}) as Key[];
   const values = {} as Record<Key, string>;
   for (const key of keys) {
     const options = settings![key].options;
     values[key] = (
-      options.find((o) => o.id === query.get(key)) ?? options[0]!
+      options.find(
+        (o) => o.id === (opening ? initial?.[key] : query.get(key)),
+      ) ?? options[0]!
     ).id;
   }
   const active =
@@ -152,16 +164,26 @@ export function Review<Key extends string = never>({
         event.altKey ||
         event.metaKey ||
         event.ctrlKey ||
-        event.shiftKey ||
+        (event.shiftKey && !shiftCycle) ||
         (event.target instanceof HTMLElement &&
           (event.target.isContentEditable ||
             event.target.closest("input, textarea, select, [role=textbox]")))
       )
         return;
-      if (event.key === "Escape" && clean) toggleControls();
+      if (event.key === "Escape" && clean && !event.shiftKey) toggleControls();
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       event.preventDefault();
       const step = event.key === "ArrowLeft" ? -1 : 1;
+      if (event.shiftKey && shiftCycle && settings) {
+        const { options } = settings[shiftCycle];
+        const index = options.findIndex((o) => o.id === values[shiftCycle]);
+        change(active.id, comparison?.id, clean, {
+          ...values,
+          [shiftCycle]:
+            options[(index + step + options.length) % options.length]!.id,
+        });
+        return;
+      }
       select(
         variants[
           (variants.indexOf(active) + step + variants.length) % variants.length
@@ -231,8 +253,12 @@ export function Review<Key extends string = never>({
           {keys.map((key) => (
             <label key={key}>
               {settings![key].label}
+              {key === shiftCycle && (
+                <span aria-hidden="true"> (Shift ← →)</span>
+              )}
               <select
                 name={key}
+                disabled={settings![key].disabled?.(values)}
                 value={values[key]}
                 onChange={(e) =>
                   change(active.id, comparison?.id, clean, {
@@ -264,7 +290,7 @@ export function Review<Key extends string = never>({
               history.pushState(
                 null,
                 "",
-                `?variant=${baseline}${group ? `&${group.name}=${group.value}` : ""}`,
+                `?${new URLSearchParams({ variant: baseline, ...initial, ...(group ? { [group.name]: group.value } : {}) })}`,
               )
             }
           >
@@ -275,7 +301,7 @@ export function Review<Key extends string = never>({
       )}
       <section aria-label="Preview" className="studio-preview">
         {children(active, values)}
-        {comparison && children(comparison, values)}
+        {comparison && <>{children(comparison, values)}</>}
       </section>
     </div>
   );

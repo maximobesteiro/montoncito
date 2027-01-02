@@ -89,7 +89,22 @@ const defaults = {
   opponent: "row",
 };
 type Settings = Record<keyof typeof boardSettings, string> &
-  Partial<typeof defaults>;
+  Partial<typeof defaults> &
+  Partial<
+    Record<
+      | "theme"
+      | "surface"
+      | "composition"
+      | "mode"
+      | "vision"
+      | "texture"
+      | "sample"
+      | "placement"
+      | "treatment"
+      | "density",
+      string
+    >
+  >;
 
 function fixture({ scenario, players, piles }: Settings) {
   const crowded = !["typical", "opening"].includes(scenario);
@@ -180,10 +195,12 @@ function Chat({ sender }: { sender: string }) {
 }
 
 export function Board({
+  label,
   layout,
   values,
   design = selectedDeck,
 }: {
+  label?: string;
   layout: string;
   values: Settings;
   design?: (typeof packDesigns)[number];
@@ -192,6 +209,13 @@ export function Board({
     fixture(values);
   const pieces = { ...defaults, ...values };
   const [turn, setTurn] = useState(0);
+  const sample =
+    values.composition &&
+    values.composition !== "archive" &&
+    values.sample !== "rest"
+      ? values.sample
+      : undefined;
+  const activeTurn = sample ? 0 : turn;
   const frame = useRef<HTMLDivElement>(null);
   const [size, resize] = useState({ narrow: false, small: false });
   const { narrow, small } = size;
@@ -218,7 +242,7 @@ export function Board({
           counts={histories[i + 1]}
           expanded={expanded}
           piles={pileCount}
-          turn={turn === i + 1}
+          turn={activeTurn === i + 1}
           variant={pieces.opponent}
           stock={pieces.stock}
           discard={pieces.discard}
@@ -234,7 +258,7 @@ export function Board({
           <h2>Shared Build piles</h2>
           <div role="status">
             {names.map((name, i) => (
-              <strong key={name} aria-hidden={i !== turn}>
+              <strong key={name} aria-hidden={i !== activeTurn}>
                 {i ? `${name}’s turn` : "Your turn"}
               </strong>
             ))}
@@ -256,19 +280,24 @@ export function Board({
       <section
         className="board-own"
         aria-label="Your cards"
-        data-turn={turn === 0}
+        data-turn={activeTurn === 0}
       >
         <div className="piece-local">
-          <div>
+          <div inert={!!sample}>
             <h2>Your Stock</h2>
             <Stock count={stocks[0]!} variant={pieces.stock} design={design} />
           </div>
           <div>
             <h2>Your Hand</h2>
-            <Hand count={5} variant={pieces.hand} design={design} />
+            <Hand
+              count={5}
+              variant={pieces.hand}
+              design={design}
+              sample={sample}
+            />
           </div>
         </div>
-        <div>
+        <div inert={!!sample}>
           <h2>Your Discard piles</h2>
           <div className="piece-row">
             {histories[0]!.slice(0, pileCount).map((count, index) => (
@@ -289,18 +318,50 @@ export function Board({
   );
   const chat = <Chat sender={names[1]!} />;
   return (
-    <div className="board-stage">
+    <div
+      className="board-stage"
+      role={label ? "group" : undefined}
+      aria-label={label}
+    >
       <div
         className="board-frame"
         ref={frame}
         style={{ width, height }}
         data-layout={layout}
+        data-composition={
+          values.composition === "archive" ? undefined : values.composition
+        }
+        data-theme-family={values.theme}
+        data-player-surface={values.surface}
+        data-mode={values.mode}
+        data-vision={values.vision}
+        data-texture={values.texture}
+        data-placement={
+          values.texture === "flat" ? undefined : values.placement
+        }
+        data-treatment={
+          values.texture === "grain" ? "overlay" : values.treatment
+        }
+        data-density={values.density}
+        data-sample={sample}
       >
         <header className="board-header">
           <strong title={names[0]}>{names[0]}</strong>
-          <button onClick={() => setTurn((turn + 1) % names.length)}>
-            Next turn ↻
-          </button>
+          {sample ? (
+            <span role="status">
+              {sample === "pending"
+                ? "Sending Joker…"
+                : sample === "error"
+                  ? "⚠ Play rejected"
+                  : sample === "active"
+                    ? "Joker → New Build"
+                    : `Joker · ${builds.length + 1} targets`}
+            </span>
+          ) : (
+            <button onClick={() => setTurn((turn + 1) % names.length)}>
+              Next turn ↻
+            </button>
+          )}
         </header>
         <div
           className="board-scroll"
